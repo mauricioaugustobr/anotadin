@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, History, ImagePlus, MoreHorizontal, Star } from 'lucide-react';
+import { Download, FileCode2, FileText, History, ImagePlus, MoreHorizontal, Printer, Star } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
 import { formatDate } from '@/lib/utils';
 import { textOf } from '@/lib/richText';
@@ -17,6 +17,7 @@ import { TagEditor } from '@/components/TagEditor';
 import { VersionHistoryModal } from '@/components/VersionHistoryModal';
 import { Menu } from '@/components/Menu';
 import { exportPageToFile } from '@/lib/transfer';
+import { exportHtml, exportMarkdown, printPage } from '@/lib/exportFormats';
 
 // Intervalos para o histórico automático de versões.
 const lastSnapshotTimes: Record<string, number> = {};
@@ -158,9 +159,14 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
       onClick: toggleFavorite,
     },
     {
-      label: 'Exportar página',
+      label: 'Exportar',
       icon: <Download size={14} />,
-      onClick: () => exportPageToFile(page.id),
+      children: [
+        { label: 'ANOTADIN (.anotadin.json)', icon: <Download size={14} />, onClick: () => exportPageToFile(page.id) },
+        { label: 'Markdown (.md)', icon: <FileText size={14} />, onClick: () => exportMarkdown(page.id) },
+        { label: 'HTML (.html)', icon: <FileCode2 size={14} />, onClick: () => exportHtml(page.id) },
+        { label: 'PDF (imprimir)', icon: <Printer size={14} />, onClick: () => printPage(page.id) },
+      ],
     },
   ];
 

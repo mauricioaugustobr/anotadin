@@ -95,6 +95,8 @@ export interface PageCover {
   link?: string;
 }
 
+export type PageFont = 'sans' | 'serif' | 'mono';
+
 export interface Page {
   id: string;
   title: string;
@@ -106,6 +108,10 @@ export interface Page {
   cover?: PageCover | null;
   /** Etiquetas da página. */
   tags?: string[];
+  /** Fonte do texto da página. */
+  font?: PageFont;
+  /** Usa toda a largura da tela. */
+  fullWidth?: boolean;
   /** Página favorita (fixada na barra lateral). */
   favorite?: boolean;
   /** null = página na raiz. */
