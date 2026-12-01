@@ -1,10 +1,13 @@
 // ---------------------------------------------------------------------------
-// Seletor de emojis / ícone por imagem
+// Seletor de ícone: emojis (emoji-mart), ícones (Lucide) ou imagem enviada
 // ---------------------------------------------------------------------------
 
-import { useRef } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { Dices, ImagePlus, X } from 'lucide-react';
 import { readFileAsDataURL } from '@/lib/files';
+
+const EmojiMartPicker = lazy(() => import('./EmojiMartPicker'));
+const LucideIconGrid = lazy(() => import('./LucideIconGrid'));
 
 export const EMOJIS = [
   '📝', '📌', '📚', '📅', '📊', '📈', '📋', '🗂️', '📁', '📄', '📃', '✏️', '🖊️', '🗒️',
@@ -21,13 +24,33 @@ interface EmojiPickerProps {
   onRandom?: () => void;
 }
 
+type Tab = 'emoji' | 'icon';
+
 export function EmojiPicker({ onSelect, onRemove, onUploadImage, onRandom }: EmojiPickerProps) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<Tab>('emoji');
 
   return (
-    <div className="emoji-picker" onMouseDown={(e) => e.preventDefault()}>
+    <div
+      className="emoji-picker"
+      onMouseDown={(e) => {
+        // Mantém o foco do editor, mas deixa os campos de busca receberem foco.
+        const t = e.target as HTMLElement;
+        if (t.closest('input, em-emoji-picker')) return;
+        e.preventDefault();
+      }}
+    >
       <div className="emoji-picker-head">
-        <span>Ícone</span>
+        <div className="emoji-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'emoji'} className={tab === 'emoji' ? 'is-active' : ''} onClick={() => setTab('emoji')}>
+            Emojis
+          </button>
+          {onUploadImage && (
+            <button role="tab" aria-selected={tab === 'icon'} className={tab === 'icon' ? 'is-active' : ''} onClick={() => setTab('icon')}>
+              Ícones
+            </button>
+          )}
+        </div>
         <div className="emoji-picker-tools">
           {onRandom && (
             <button
@@ -55,13 +78,13 @@ export function EmojiPicker({ onSelect, onRemove, onUploadImage, onRandom }: Emo
           )}
         </div>
       </div>
-      <div className="emoji-grid">
-        {EMOJIS.map((em) => (
-          <button key={em} className="emoji-cell" onClick={() => onSelect(em)}>
-            {em}
-          </button>
-        ))}
-      </div>
+      <Suspense fallback={<div className="emoji-loading">Carregando…</div>}>
+        {tab === 'emoji' || !onUploadImage ? (
+          <EmojiMartPicker onSelect={onSelect} />
+        ) : (
+          <LucideIconGrid onSelect={onUploadImage} />
+        )}
+      </Suspense>
       {onRemove && (
         <button className="emoji-remove" onClick={onRemove}>
           <X size={13} /> Remover ícone
