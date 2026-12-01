@@ -2,7 +2,8 @@
 // Item da árvore de páginas: navegação, renomear, subpáginas, arrastar
 // ---------------------------------------------------------------------------
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { ChevronRight, Download, FilePlus2, MoreHorizontal, Plus, Star } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
 import { useUiStore } from '@/store/uiStore';
@@ -22,10 +23,11 @@ interface PageTreeItemProps {
 
 type DropZone = 'before' | 'inside' | 'after' | null;
 
-export function PageTreeItem({ pageId, depth, visibleIds }: PageTreeItemProps) {
+const NO_CHILDREN: string[] = [];
+
+export const PageTreeItem = memo(function PageTreeItem({ pageId, depth, visibleIds }: PageTreeItemProps) {
   const page = useAppStore((s) => s.pages[pageId]);
-  const children = useAppStore((s) => s.pages[pageId]?.children ?? []);
-  const pages = useAppStore((s) => s.pages);
+  const children = useAppStore((s) => s.pages[pageId]?.children ?? NO_CHILDREN);
   const currentPageId = useAppStore((s) => s.currentPageId);
   const setCurrentPage = useAppStore((s) => s.setCurrentPage);
   const createPage = useAppStore((s) => s.createPage);
@@ -51,12 +53,14 @@ export function PageTreeItem({ pageId, depth, visibleIds }: PageTreeItemProps) {
 
   const manualSort = sidebarSort === 'manual';
 
+  // Só a ordem dos filhos interessa aqui: com useShallow o item não
+  // redesenha quando outra página muda (ex.: a cada tecla no editor).
+  const sortedChildren = useAppStore(
+    useShallow((s) => sortPageIds(s.pages, s.pages[pageId]?.children ?? NO_CHILDREN, sidebarSort))
+  );
   const visibleChildren = useMemo(
-    () =>
-      sortPageIds(pages, children, sidebarSort).filter(
-        (id) => !visibleIds || visibleIds.has(id)
-      ),
-    [pages, children, sidebarSort, visibleIds]
+    () => sortedChildren.filter((id) => !visibleIds || visibleIds.has(id)),
+    [sortedChildren, visibleIds]
   );
 
   if (!page) return null;
@@ -101,6 +105,7 @@ export function PageTreeItem({ pageId, depth, visibleIds }: PageTreeItemProps) {
   };
 
   const isDescendantOfDragged = (dragId: string): boolean => {
+    const pages = useAppStore.getState().pages;
     let cur: Page | null | undefined = pages[pageId];
     while (cur) {
       if (cur.id === dragId) return true;
@@ -148,7 +153,7 @@ export function PageTreeItem({ pageId, depth, visibleIds }: PageTreeItemProps) {
       const i = rootIds.indexOf(pageId);
       movePage(dragId, null, zone === 'before' ? i : i + 1);
     } else {
-      const sib = pages[page.parentId]?.children ?? [];
+      const sib = useAppStore.getState().pages[page.parentId]?.children ?? [];
       const i = sib.indexOf(pageId);
       movePage(dragId, page.parentId, zone === 'before' ? i : i + 1);
     }
@@ -242,7 +247,7 @@ export function PageTreeItem({ pageId, depth, visibleIds }: PageTreeItemProps) {
       {menu && <Menu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}
     </>
   );
-}
+});
 
 function PencilIcon() {
   return (

@@ -2,7 +2,7 @@
 // Barra lateral: logo, nova página, Hoje, favoritos, filtros e árvore
 // ---------------------------------------------------------------------------
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpDown, ChevronDown, Filter, Plus, Star, Sun, Upload, X } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
 import { useUiStore } from '@/store/uiStore';
@@ -16,7 +16,6 @@ import { Menu, type MenuItemSpec } from './Menu';
 export function Sidebar() {
   const rootPageIds = useAppStore((s) => s.rootPageIds);
   const pages = useAppStore((s) => s.pages);
-  const blocks = useAppStore((s) => s.blocks);
   const currentPageId = useAppStore((s) => s.currentPageId);
   const createPage = useAppStore((s) => s.createPage);
   const createBlock = useAppStore((s) => s.createBlock);
@@ -50,7 +49,27 @@ export function Sidebar() {
     () => Object.values(pages).filter((p) => p.favorite).sort((a, b) => b.updatedAt - a.updatedAt),
     [pages]
   );
-  const totalWords = useMemo(() => countAllWords(pages, blocks), [pages, blocks]);
+  // Contar as palavras de todas as páginas a cada tecla pesa em quem tem
+  // muitas notas: o total do rodapé atualiza 1 s depois da última mudança.
+  const [totalWords, setTotalWords] = useState(() => {
+    const s = useAppStore.getState();
+    return countAllWords(s.pages, s.blocks);
+  });
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsub = useAppStore.subscribe((s, prev) => {
+      if (s.blocks === prev.blocks && s.pages === prev.pages) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        const cur = useAppStore.getState();
+        setTotalWords(countAllWords(cur.pages, cur.blocks));
+      }, 1000);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub();
+    };
+  }, []);
   const visibleRoots = useMemo(
     () =>
       (visibleIds

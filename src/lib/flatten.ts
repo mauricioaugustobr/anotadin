@@ -53,3 +53,24 @@ export function flattenPage(blocks: Record<string, Block>, blockOrder: string[])
   walk(null, blockOrder, 0);
   return out;
 }
+
+/**
+ * Reaproveita as entradas da lista anterior que não mudaram, para que os
+ * blocos memorizados não redesenhem a cada tecla digitada em outro bloco.
+ */
+export function reuseEntries(prev: FlatEntry[], next: FlatEntry[]): FlatEntry[] {
+  if (prev.length === 0) return next;
+  const byId = new Map(prev.map((e) => [e.id, e]));
+  return next.map((e) => {
+    const old = byId.get(e.id);
+    return old &&
+      old.depth === e.depth &&
+      old.parentId === e.parentId &&
+      old.indexInParent === e.indexInParent &&
+      old.flatIndex === e.flatIndex &&
+      old.isLastInParent === e.isLastInParent &&
+      old.number === e.number
+      ? old
+      : e;
+  });
+}

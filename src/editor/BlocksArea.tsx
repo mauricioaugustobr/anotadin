@@ -5,13 +5,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '@/store/appStore';
-import { flattenPage, type FlatEntry } from '@/lib/flatten';
+import { flattenPage, reuseEntries, type FlatEntry } from '@/lib/flatten';
 import { blockSubtree } from '@/lib/blocks';
 import { canHaveChildren, type Page } from '@/types';
 import { clamp } from '@/lib/utils';
 import { isImageFile, readFileAsDataURL } from '@/lib/files';
 import type { Caret } from '@/lib/richText';
-import { EditorCtx, type DropSlot } from './context';
+import { EditorCtx, type DropSlot, type EditorCtxValue } from './context';
 import type { EditableApi } from './EditableText';
 import { BlockItem } from './BlockItem';
 import { FormatToolbar } from './FormatToolbar';
@@ -24,7 +24,12 @@ export function BlocksArea({ page }: { page: Page }) {
   const blocks = useAppStore((s) => s.blocks);
   const moveBlock = useAppStore((s) => s.moveBlock);
 
-  const flat = useMemo(() => flattenPage(blocks, page.blockOrder), [blocks, page.blockOrder]);
+  const flatRef = useRef<FlatEntry[]>([]);
+  const flat = useMemo(
+    () => reuseEntries(flatRef.current, flattenPage(blocks, page.blockOrder)),
+    [blocks, page.blockOrder]
+  );
+  flatRef.current = flat;
   const flatById = useMemo(() => {
     const m = new Map<string, FlatEntry>();
     flat.forEach((f) => m.set(f.id, f));
@@ -56,9 +61,6 @@ export function BlocksArea({ page }: { page: Page }) {
   const unregisterRow = useCallback((id: string) => {
     rowRegistry.current.delete(id);
   }, []);
-
-  const flatRef = useRef(flat);
-  flatRef.current = flat;
 
   const focusBlock = useCallback(
     (id: string | null | undefined, pos: 'start' | 'end' | 'at', caret?: Caret) => {
@@ -323,27 +325,42 @@ export function BlocksArea({ page }: { page: Page }) {
 
   const getEditable = useCallback((id: string) => editableRegistry.current.get(id), []);
 
-  const ctxValue = {
-    pageId,
-    flat,
-    flatById,
-    registerEditable,
-    unregisterEditable,
-    registerRow,
-    unregisterRow,
-    focusBlock,
-    focusedBlockId: focusedId,
-    setFocusedBlock: setFocusedId,
-    getEditable,
-    dragId,
-    dragSubtree,
-    beginDrag,
-    endDrag,
-    onDragOverRow,
-    onDragOverContainer,
-    onDrop,
-    openLinkPopover,
-  };
+  // O valor do contexto só muda quando começa/termina um arraste. O que muda
+  // a cada tecla (lista achatada, handlers) é lido na hora por getters e
+  // refs; assim digitar num bloco não redesenha os outros.
+  const latest = useRef({ flat, flatById, focusedId, beginDrag, endDrag, onDragOverRow, onDragOverContainer, onDrop });
+  latest.current = { flat, flatById, focusedId, beginDrag, endDrag, onDragOverRow, onDragOverContainer, onDrop };
+
+  const ctxValue = useMemo<EditorCtxValue>(
+    () => ({
+      pageId,
+      get flat() {
+        return latest.current.flat;
+      },
+      get flatById() {
+        return latest.current.flatById;
+      },
+      registerEditable,
+      unregisterEditable,
+      registerRow,
+      unregisterRow,
+      focusBlock,
+      get focusedBlockId() {
+        return latest.current.focusedId;
+      },
+      setFocusedBlock: setFocusedId,
+      getEditable,
+      dragId,
+      dragSubtree,
+      beginDrag: (id) => latest.current.beginDrag(id),
+      endDrag: () => latest.current.endDrag(),
+      onDragOverRow: (e, entry) => latest.current.onDragOverRow(e, entry),
+      onDragOverContainer: (e) => latest.current.onDragOverContainer(e),
+      onDrop: (e) => void latest.current.onDrop(e),
+      openLinkPopover,
+    }),
+    [pageId, dragId, dragSubtree, registerEditable, unregisterEditable, registerRow, unregisterRow, focusBlock, getEditable, openLinkPopover]
+  );
 
   const showToolbar = toolbar && editableRegistry.current.has(toolbar.blockId);
 
