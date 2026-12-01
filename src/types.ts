@@ -87,8 +87,12 @@ export interface Block {
 
 export interface PageCover {
   type: 'gradient' | 'image';
-  /** Nome/id do gradiente ou data URL da imagem. */
+  /** Nome/id do gradiente, data URL da imagem ou endereço https (Openverse). */
   value: string;
+  /** Crédito da foto (autor e licença), quando vem do Openverse. */
+  credit?: string;
+  /** Página original da foto. */
+  link?: string;
 }
 
 export interface Page {

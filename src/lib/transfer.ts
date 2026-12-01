@@ -158,7 +158,11 @@ function cleanRich(v: unknown): RichText {
 function cleanCover(v: unknown): PageCover | null {
   if (!isObj(v)) return null;
   if (v.type === 'image') {
-    const src = safeImageSrc(v.value);
+    const raw = str(v.value);
+    if (/^https:\/\//i.test(raw)) {
+      return { type: 'image', value: raw, credit: str(v.credit).slice(0, 200), link: safeLink(v.link) };
+    }
+    const src = safeImageSrc(raw);
     return src ? { type: 'image', value: src } : null;
   }
   if (v.type === 'gradient' && typeof v.value === 'string' && /^[\w-]+$/.test(v.value)) {

@@ -1362,3 +1362,29 @@
 .embed-foot button { color: var(--text-muted); padding: 2px 6px; border-radius: 4px; opacity: 0; }
 .embed-wrap:hover .embed-foot button { opacity: 1; }
 .embed-foot button:hover { background: var(--bg-hover); }
+
+/* Capas com fotos (Openverse) */
+
+.cover-picker { width: 340px; }
+.cover-tabs { margin-bottom: 8px; }
+.cover-search { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border); color: var(--text-muted); }
+.cover-search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--text); font-size: 13px; }
+.cover-photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 8px; max-height: 240px; overflow-y: auto; }
+.cover-photo { height: 58px; border-radius: 6px; background-size: cover; background-position: center; background-color: var(--bg-code); }
+.cover-photo:hover { outline: 2px solid var(--accent); }
+.cover-credit-note { margin-top: 8px; font-size: 11.5px; color: var(--text-faint); }
+.page-cover { position: relative; }
+.page-cover-credit {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  font-size: 11px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 2px 7px;
+  border-radius: 4px;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.page-cover:hover .page-cover-credit { opacity: 1; }

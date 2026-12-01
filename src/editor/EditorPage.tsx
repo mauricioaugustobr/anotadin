@@ -195,6 +195,11 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
             <button onClick={openCoverPicker}>Alterar capa</button>
             <button onClick={removeCover}>Remover</button>
           </div>
+          {page.cover.credit && (
+            <a className="page-cover-credit" href={page.cover.link} target="_blank" rel="noreferrer noopener">
+              Foto: {page.cover.credit}
+            </a>
+          )}
         </div>
       )}
 

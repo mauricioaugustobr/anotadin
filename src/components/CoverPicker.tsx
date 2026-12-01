@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ImagePlus, Trash2, X } from 'lucide-react';
+import { ImagePlus, Search, Trash2, X } from 'lucide-react';
 import { readFileAsDataURL } from '@/lib/files';
 import type { PageCover } from '@/types';
 
@@ -23,13 +23,40 @@ export const COVER_GRADIENTS: Array<{ id: string; css: string }> = [
 export function coverStyle(cover: PageCover): React.CSSProperties {
   if (cover.type === 'image') {
     return {
-      backgroundImage: `url(${cover.value})`,
+      backgroundImage: `url("${cover.value.replace(/"/g, '%22')}")`,
       backgroundSize: 'cover',
       backgroundPosition: 'center',
     };
   }
   const preset = COVER_GRADIENTS.find((g) => g.id === cover.value);
   return { background: preset?.css ?? cover.value };
+}
+
+interface OpenversePhoto {
+  id: string;
+  url: string;
+  thumbnail: string;
+  title: string;
+  credit: string;
+  link?: string;
+}
+
+/** Busca fotos de licença livre no Openverse (API pública, sem chave). */
+async function searchOpenverse(q: string): Promise<OpenversePhoto[]> {
+  const params = new URLSearchParams({ q, page_size: '18', aspect_ratio: 'wide', mature: 'false' });
+  const res = await fetch(`https://api.openverse.org/v1/images/?${params}`);
+  if (!res.ok) throw new Error(String(res.status));
+  const data = (await res.json()) as { results: Array<Record<string, string>> };
+  return data.results
+    .filter((r) => r.url?.startsWith('https://'))
+    .map((r) => ({
+      id: r.id,
+      url: r.url,
+      thumbnail: r.thumbnail,
+      title: r.title ?? '',
+      credit: `${r.creator || 'Autor desconhecido'} · CC ${(r.license ?? '').toUpperCase()}`,
+      link: r.foreign_landing_url,
+    }));
 }
 
 interface CoverPickerProps {
@@ -44,6 +71,23 @@ export function CoverPicker({ x, y, onSelect, onRemove, onClose }: CoverPickerPr
   const ref = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [pos, setPos] = useState({ x, y });
+  const [tab, setTab] = useState<'gradients' | 'photos'>('gradients');
+  const [query, setQuery] = useState('');
+  const [photos, setPhotos] = useState<OpenversePhoto[] | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const searchPhotos = async () => {
+    const q = query.trim();
+    if (!q) return;
+    setLoading(true);
+    try {
+      setPhotos(await searchOpenverse(q));
+    } catch {
+      setPhotos([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -84,6 +128,46 @@ export function CoverPicker({ x, y, onSelect, onRemove, onClose }: CoverPickerPr
           <X size={13} />
         </button>
       </div>
+      <div className="emoji-tabs cover-tabs">
+        <button className={tab === 'gradients' ? 'is-active' : ''} onClick={() => setTab('gradients')}>Gradientes</button>
+        <button className={tab === 'photos' ? 'is-active' : ''} onClick={() => setTab('photos')}>Fotos</button>
+      </div>
+      {tab === 'photos' ? (
+        <div className="cover-photos">
+          <form
+            className="cover-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void searchPhotos();
+            }}
+          >
+            <Search size={13} />
+            <input
+              placeholder="Buscar fotos livres (ex.: praia, montanha)"
+              value={query}
+              autoFocus
+              onMouseDown={(e) => e.stopPropagation()}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </form>
+          {loading && <div className="emoji-loading">Buscando…</div>}
+          {!loading && photos?.length === 0 && <div className="emoji-loading">Nenhuma foto encontrada</div>}
+          {!loading && photos && photos.length > 0 && (
+            <div className="cover-photo-grid">
+              {photos.map((p) => (
+                <button
+                  key={p.id}
+                  className="cover-photo"
+                  title={`${p.title} — ${p.credit}`}
+                  style={{ backgroundImage: `url("${p.thumbnail}")` }}
+                  onClick={() => onSelect({ type: 'image', value: p.url, credit: p.credit, link: p.link })}
+                />
+              ))}
+            </div>
+          )}
+          <div className="cover-credit-note">Fotos com licença livre via Openverse. O crédito aparece na capa.</div>
+        </div>
+      ) : (
       <div className="cover-grid">
         {COVER_GRADIENTS.map((g) => (
           <button
@@ -95,6 +179,7 @@ export function CoverPicker({ x, y, onSelect, onRemove, onClose }: CoverPickerPr
           />
         ))}
       </div>
+      )}
       <div className="cover-picker-actions">
         <button className="lp-btn" onClick={() => fileRef.current?.click()}>
           <ImagePlus size={13} /> Enviar imagem
