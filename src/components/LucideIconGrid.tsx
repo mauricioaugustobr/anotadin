@@ -7,7 +7,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { icons } from 'lucide-react';
 import { norm } from '@/lib/utils';
 
-const ICON_COLORS = ['#37352f', '#9b9a97', '#d9730d', '#dfab01', '#0f7b6c', '#0b6e99', '#6940a5', '#ad1a72', '#e03e3e'];
+const ICON_COLORS = [
+  { hex: '#37352f', name: 'Preto' },
+  { hex: '#9b9a97', name: 'Cinza' },
+  { hex: '#d9730d', name: 'Laranja' },
+  { hex: '#dfab01', name: 'Amarelo' },
+  { hex: '#0f7b6c', name: 'Verde' },
+  { hex: '#0b6e99', name: 'Azul' },
+  { hex: '#6940a5', name: 'Roxo' },
+  { hex: '#ad1a72', name: 'Rosa' },
+  { hex: '#e03e3e', name: 'Vermelho' },
+];
 const NAMES = Object.keys(icons) as Array<keyof typeof icons>;
 const MAX = 240;
 
@@ -20,7 +30,7 @@ function toDataUrl(name: keyof typeof icons, color: string): string {
 
 export default function LucideIconGrid({ onSelect }: { onSelect: (dataUrl: string) => void }) {
   const [query, setQuery] = useState('');
-  const [color, setColor] = useState(ICON_COLORS[0]);
+  const [color, setColor] = useState(ICON_COLORS[0].hex);
 
   const results = useMemo(() => {
     const q = norm(query.trim()).replace(/\s+/g, '');
@@ -40,11 +50,13 @@ export default function LucideIconGrid({ onSelect }: { onSelect: (dataUrl: strin
       <div className="icon-colors">
         {ICON_COLORS.map((c) => (
           <button
-            key={c}
-            className={`icon-color${c === color ? ' is-active' : ''}`}
-            style={{ background: c }}
-            title="Cor do ícone"
-            onClick={() => setColor(c)}
+            key={c.hex}
+            className={`icon-color${c.hex === color ? ' is-active' : ''}`}
+            style={{ background: c.hex }}
+            title={c.name}
+            aria-label={`Cor do ícone: ${c.name}`}
+            aria-pressed={c.hex === color}
+            onClick={() => setColor(c.hex)}
           />
         ))}
       </div>

@@ -989,9 +989,26 @@ export const BlockItem = memo(function BlockItem({
                   }
                   if (e.key === 'ArrowDown' && atLastLine) {
                     e.preventDefault();
-                    ctx.focusBlock(ctx.flat[entry.flatIndex + 1]?.id, 'start');
+                    const nextId = ctx.flat[entry.flatIndex + 1]?.id;
+                    // Último bloco da página: cria um parágrafo para continuar escrevendo.
+                    ctx.focusBlock(
+                      nextId ??
+                        useAppStore
+                          .getState()
+                          .createBlock(pageId, entry.parentId, entry.indexInParent + 1, 'paragraph'),
+                      'start'
+                    );
                     return;
                   }
+                }
+                // Ctrl+Enter sai do bloco e abre um parágrafo logo abaixo.
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  const newId = useAppStore
+                    .getState()
+                    .createBlock(pageId, entry.parentId, entry.indexInParent + 1, 'paragraph');
+                  ctx.focusBlock(newId, 'start');
+                  return;
                 }
               }}
               onFocus={() => ctx.setFocusedBlock(block.id)}

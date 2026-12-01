@@ -3,7 +3,6 @@
 // ---------------------------------------------------------------------------
 
 import katex from 'katex';
-import katexCss from 'katex/dist/katex.min.css?inline';
 import { useAppStore } from '@/store/appStore';
 import { coverStyle } from '@/components/CoverPicker';
 import type { Block, Page, RichText } from '@/types';
@@ -81,13 +80,13 @@ function mdBlocks(ids: string[], ctx: Ctx, depth: number): string[] {
         out.push(`> ${b.calloutIcon ?? '💡'} ${text}`, ...kids().map((l) => `> ${l.trim()}`));
         break;
       case 'code':
-        out.push('```' + (b.language && b.language !== 'texto simples' ? b.language : ''), textOf(b.content), '```');
+        out.push(['```' + (b.language && b.language !== 'texto simples' ? b.language : ''), textOf(b.content), '```'].join('\n'));
         break;
       case 'mermaid':
-        out.push('```mermaid', textOf(b.content), '```');
+        out.push(['```mermaid', textOf(b.content), '```'].join('\n'));
         break;
       case 'equation':
-        out.push('$$', textOf(b.content), '$$');
+        out.push(['$$', textOf(b.content), '$$'].join('\n'));
         break;
       case 'divider':
         out.push('---');
@@ -235,7 +234,7 @@ function htmlBlocks(ids: string[], ctx: Ctx): string {
 const PAGE_CSS = `
 body{font-family:ui-sans-serif,-apple-system,'Segoe UI',Roboto,sans-serif;color:#37352f;max-width:760px;margin:0 auto;padding:40px 24px;line-height:1.6}
 body.serif{font-family:Lyon-Text,Georgia,'Times New Roman',serif}body.mono{font-family:ui-monospace,'SFMono-Regular',Menlo,monospace}
-.cover{height:200px;border-radius:8px;margin-bottom:24px}h1.title{font-size:2.4em;margin:.2em 0 .6em}
+.cover{height:200px;border-radius:8px;margin-bottom:24px}h1.title{font-size:2.4em;margin:.2em 0 .6em}h1.title img{width:1em;height:1em;vertical-align:-.1em;margin-right:.25em}pre.mermaid{text-align:center}
 pre{background:#f7f6f3;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:13.5px}code{background:#f1f0ed;padding:1px 4px;border-radius:4px;font-size:.9em}pre code{background:none;padding:0}
 blockquote{border-left:3px solid currentColor;margin:0;padding-left:14px}.callout{display:flex;gap:10px;background:#f7f6f3;padding:14px;border-radius:6px;margin:8px 0}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #e3e2e0;padding:6px 8px;text-align:left}th{background:#f7f6f3}
@@ -247,14 +246,18 @@ export function pageToHtml(pageId: string, ctx: Ctx = useAppStore.getState()): s
   if (!page) return '';
   const cover = page.cover ? coverStyle(page.cover) : null;
   const coverCss = cover ? (cover.background as string | undefined) ?? `${cover.backgroundImage} center/cover` : '';
-  const hasMermaid = Object.values(ctx.blocks).some((b) => b.pageId === pageId && b.type === 'mermaid');
+  const pageBlocks = Object.values(ctx.blocks).filter((b) => b.pageId === pageId);
+  const hasMermaid = pageBlocks.some((b) => b.type === 'mermaid');
+  // O CSS do KaTeX vem da CDN: as fontes dele não cabem num arquivo HTML avulso.
+  const hasMath = pageBlocks.some((b) => b.type === 'equation');
   return `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(page.title || 'Sem título')}</title>
-<style>${katexCss}${PAGE_CSS}</style></head>
+${hasMath ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@${katex.version}/dist/katex.min.css">` : ''}
+<style>${PAGE_CSS}</style></head>
 <body class="${page.font ?? ''}">
 ${coverCss ? `<div class="cover" style="background:${esc(coverCss)}"></div>` : ''}
-<h1 class="title">${page.icon ? esc(page.icon) + ' ' : ''}${esc(page.title || 'Sem título')}</h1>
+<h1 class="title">${page.iconImage ? `<img src="${esc(page.iconImage)}" alt="">` : page.icon ? esc(page.icon) + ' ' : ''}${esc(page.title || 'Sem título')}</h1>
 ${htmlBlocks(page.blockOrder, ctx)}
 ${hasMermaid ? '<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";m.initialize({startOnLoad:true});</script>' : ''}
 </body></html>`;
@@ -301,6 +304,12 @@ export function printPage(pageId: string): void {
     frame.contentWindow?.print();
     setTimeout(() => frame.remove(), 1000);
   };
-  // Espera imagens carregarem antes de imprimir.
-  setTimeout(go, 400);
+  // Espera imagens e o CSS das fórmulas carregarem (e os diagramas desenharem).
+  const extra = doc.querySelector('pre.mermaid') ? 1500 : 200;
+  const started = Date.now();
+  const wait = () => {
+    if (doc.readyState === 'complete' || Date.now() - started > 5000) setTimeout(go, extra);
+    else setTimeout(wait, 100);
+  };
+  wait();
 }

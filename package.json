@@ -15,6 +15,7 @@
     "@emoji-mart/react": "^1.1.1",
     "@fontsource/lora": "^5.3.0",
     "emoji-mart": "^5.6.0",
+    "emojibase-data": "^16.0.3",
     "highlight.js": "^11.12.0",
     "immer": "^10.1.1",
     "katex": "^0.19.1",

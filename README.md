@@ -25,7 +25,15 @@
 - **Exportar/importar página** — no menu `···` da página (ou clique direito na lateral), **Exportar página** baixa um arquivo `.anotadin.json` com a página, as subpáginas, as imagens, a capa e a ordem exata dos blocos. Para restaurar em outro perfil do Chrome, outro navegador ou outro computador, use o botão **Importar página** (ícone ⇪ ao lado de “Páginas”). A cópia importada ganha IDs novos, então nada do que já existe é sobrescrito
 - **PWA instalável** — adicione o ANOTADIN à tela inicial (celular ou desktop) e use como app, mesmo sem internet
 - **URL por página** — cada página tem link próprio (`#/page/…`), com suporte ao botão voltar do navegador
-- **Contagem de palavras** — por página e total no rodapé da lateral
+- **Contagem de palavras** — por página e total no rodapé da lateral, com caracteres e tempo de leitura
+- **Emojis e ícones** — biblioteca completa de emojis (emoji-mart) com busca em português e mais de 1.500 ícones Lucide coloridos como ícone de página
+- **Código com destaque** — realce de sintaxe (highlight.js) em 17 linguagens e botão Copiar
+- **Fórmulas e diagramas** — blocos `/Fórmula` (LaTeX com KaTeX) e `/Diagrama` (Mermaid) com prévia ao vivo
+- **Incorporações** — `/Incorporar link` para YouTube, Vimeo, Spotify, Google Maps, Figma, X, CodePen e Loom
+- **Capas com fotos livres** — busca de fotos com licença aberta no Openverse, com crédito do autor na capa
+- **Exportar em Markdown, HTML e PDF** — além do `.anotadin.json`, no submenu **Exportar** da página
+- **Estilo do texto** — fonte Padrão, Serifa (Lora) ou Mono por página, e largura total
+- **Modo foco** — `Ctrl+Shift+F` esconde a barra lateral e a superior
 
 ## 🚀 Começando
 
