@@ -220,6 +220,7 @@ export function parsePageBundle(text: string): ImportedPages {
     if (isObj(raw.image)) {
       b.image = { src: safeImageSrc(raw.image.src), caption: str(raw.image.caption) };
     }
+    if (typeof raw.embedUrl === 'string' && /^https?:\/\//i.test(raw.embedUrl)) b.embedUrl = raw.embedUrl;
     blocks[id] = b;
     b.children = strArr(raw.children)
       .map((cid) => importBlock(cid, pageId))

@@ -15,7 +15,7 @@ function toDataUrl(name: keyof typeof icons, color: string): string {
   const svg = renderToStaticMarkup(
     createElement(icons[name], { size: 64, color, strokeWidth: 2, xmlns: 'http://www.w3.org/2000/svg' })
   );
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
 }
 
 export default function LucideIconGrid({ onSelect }: { onSelect: (dataUrl: string) => void }) {

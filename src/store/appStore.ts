@@ -9,6 +9,7 @@ import { fromPlainText, normalize, textOf } from '@/lib/richText';
 import { blockSubtree, cloneBlockTree, deleteBlockTree, findBlockParent, makeBlock, removeBlockFromParent } from '@/lib/blocks';
 import type { ImportedPages } from '@/lib/transfer';
 import type { Block, BlockType, Page, PageVersion, PersistedData, RichText } from '@/types';
+import { isCodeLike } from '@/types';
 import { useUiStore } from './uiStore';
 
 interface Snapshot {
@@ -595,7 +596,7 @@ export const useAppStore = create<AppState>()(
         const p = s.blocks[prevId];
         const n = s.blocks[nextId];
         if (!p || !n) return;
-        if (p.type === 'code') {
+        if (isCodeLike(p.type)) {
           p.content = fromPlainText(textOf(p.content) + textOf(n.content));
         } else {
           p.content = normalize([...p.content, ...n.content]);

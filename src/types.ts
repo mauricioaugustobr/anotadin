@@ -40,7 +40,10 @@ export type BlockType =
   | 'callout'
   | 'image'
   | 'table'
-  | 'columns';
+  | 'columns'
+  | 'equation'
+  | 'mermaid'
+  | 'embed';
 
 /** Coluna de texto lado a lado. */
 export interface ColumnData {
@@ -78,6 +81,8 @@ export interface Block {
   columns?: ColumnData[];
   /** Imagem do bloco. */
   image?: ImageData;
+  /** Link incorporado (YouTube, Spotify, Maps…). */
+  embedUrl?: string;
 }
 
 export interface PageCover {
@@ -150,6 +155,9 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   image: 'Imagem',
   table: 'Tabela',
   columns: 'Colunas',
+  equation: 'Fórmula (LaTeX)',
+  mermaid: 'Diagrama (Mermaid)',
+  embed: 'Incorporar link',
 };
 
 /** Tipos de bloco que aceitam blocos filhos (indentação). */
@@ -165,6 +173,11 @@ export function canHaveChildren(type: BlockType): boolean {
     type === 'quote' ||
     type === 'callout'
   );
+}
+
+/** Blocos editados como texto puro num textarea (código, fórmula, diagrama). */
+export function isCodeLike(type: BlockType): boolean {
+  return type === 'code' || type === 'equation' || type === 'mermaid';
 }
 
 export function isListType(type: BlockType): boolean {
