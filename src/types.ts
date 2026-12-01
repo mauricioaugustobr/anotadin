@@ -40,7 +40,10 @@ export type BlockType =
   | 'callout'
   | 'image'
   | 'table'
-  | 'columns';
+  | 'columns'
+  | 'equation'
+  | 'mermaid'
+  | 'embed';
 
 /** Coluna de texto lado a lado. */
 export interface ColumnData {
@@ -78,13 +81,21 @@ export interface Block {
   columns?: ColumnData[];
   /** Imagem do bloco. */
   image?: ImageData;
+  /** Link incorporado (YouTube, Spotify, Maps…). */
+  embedUrl?: string;
 }
 
 export interface PageCover {
   type: 'gradient' | 'image';
-  /** Nome/id do gradiente ou data URL da imagem. */
+  /** Nome/id do gradiente, data URL da imagem ou endereço https (Openverse). */
   value: string;
+  /** Crédito da foto (autor e licença), quando vem do Openverse. */
+  credit?: string;
+  /** Página original da foto. */
+  link?: string;
 }
+
+export type PageFont = 'sans' | 'serif' | 'mono';
 
 export interface Page {
   id: string;
@@ -97,6 +108,10 @@ export interface Page {
   cover?: PageCover | null;
   /** Etiquetas da página. */
   tags?: string[];
+  /** Fonte do texto da página. */
+  font?: PageFont;
+  /** Usa toda a largura da tela. */
+  fullWidth?: boolean;
   /** Página favorita (fixada na barra lateral). */
   favorite?: boolean;
   /** null = página na raiz. */
@@ -150,6 +165,9 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   image: 'Imagem',
   table: 'Tabela',
   columns: 'Colunas',
+  equation: 'Fórmula (LaTeX)',
+  mermaid: 'Diagrama (Mermaid)',
+  embed: 'Incorporar link',
 };
 
 /** Tipos de bloco que aceitam blocos filhos (indentação). */
@@ -165,6 +183,11 @@ export function canHaveChildren(type: BlockType): boolean {
     type === 'quote' ||
     type === 'callout'
   );
+}
+
+/** Blocos editados como texto puro num textarea (código, fórmula, diagrama). */
+export function isCodeLike(type: BlockType): boolean {
+  return type === 'code' || type === 'equation' || type === 'mermaid';
 }
 
 export function isListType(type: BlockType): boolean {

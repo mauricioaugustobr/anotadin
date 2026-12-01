@@ -18,6 +18,8 @@ interface UiState {
   sidebarSort: SidebarSort;
   /** Filtro por etiqueta na barra lateral (null = todas). */
   tagFilter: string | null;
+  /** Modo foco: esconde a barra lateral e a barra superior. */
+  focusMode: boolean;
 
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
@@ -27,6 +29,7 @@ interface UiState {
   setShowToday: (show: boolean) => void;
   setSidebarSort: (sort: SidebarSort) => void;
   setTagFilter: (tag: string | null) => void;
+  toggleFocusMode: () => void;
 }
 
 export const useUiStore = create<UiState>()((set) => ({
@@ -37,6 +40,7 @@ export const useUiStore = create<UiState>()((set) => ({
   showToday: false,
   sidebarSort: 'manual',
   tagFilter: null,
+  focusMode: false,
 
   setTheme: (theme) => set({ theme }),
   toggleTheme: () => set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })),
@@ -46,4 +50,5 @@ export const useUiStore = create<UiState>()((set) => ({
   setShowToday: (show) => set({ showToday: show }),
   setSidebarSort: (sort) => set({ sidebarSort: sort }),
   setTagFilter: (tag) => set({ tagFilter: tag }),
+  toggleFocusMode: () => set((s) => ({ focusMode: !s.focusMode })),
 }));

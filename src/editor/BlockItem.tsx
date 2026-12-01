@@ -2,8 +2,8 @@
 // BlockItem — renderização e comportamento de um bloco individual
 // ---------------------------------------------------------------------------
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronRight, GripVertical, ImagePlus, Plus } from 'lucide-react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronRight, Copy, GripVertical, ImagePlus, Plus } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
 import {
   absoluteToCaret,
@@ -21,6 +21,7 @@ import { uid } from '@/lib/id';
 import { isImageFile, readFileAsDataURL } from '@/lib/files';
 import {
   BLOCK_LABELS,
+  isCodeLike,
   isHeadingType,
   isToggleHeading,
   type Block,
@@ -36,6 +37,11 @@ import { EmojiPicker } from '@/components/EmojiPicker';
 import { TableBlock, tableOps } from './TableBlock';
 import { ColumnsBlock } from './ColumnsBlock';
 import { ImageBlock } from './ImageBlock';
+import { EmbedBlock } from './EmbedBlock';
+import { MermaidPreview } from './MermaidPreview';
+import { CODE_LANGUAGES, highlightCode } from '@/lib/highlight';
+
+const MathPreview = lazy(() => import('./MathPreview'));
 
 const PLACEHOLDERS: Record<BlockType, string> = {
   paragraph: "Digite '/' para comandos…",
@@ -56,21 +62,10 @@ const PLACEHOLDERS: Record<BlockType, string> = {
   image: '',
   table: '',
   columns: '',
+  equation: '',
+  mermaid: '',
+  embed: '',
 };
-
-const CODE_LANGUAGES = [
-  'texto simples',
-  'javascript',
-  'typescript',
-  'python',
-  'html',
-  'css',
-  'json',
-  'bash',
-  'sql',
-  'java',
-  'markdown',
-];
 
 interface SlashState {
   query: string;
@@ -148,7 +143,7 @@ export const BlockItem = memo(function BlockItem({
   // Registro da área editável. Para blocos de texto usamos ref callback
   // (disponível já no commit, permitindo foco imediato em blocos novos).
   useEffect(() => {
-    if (block.type !== 'code') return;
+    if (!isCodeLike(block.type)) return;
     const api: EditableApi = {
       get el() {
         return textareaRef.current as unknown as HTMLDivElement;
@@ -257,7 +252,7 @@ export const BlockItem = memo(function BlockItem({
           useAppStore.getState().updateBlock(block.id, { type: hit.type }, 'structural');
           const newCaret = absoluteToCaret(stripped, Math.max(0, caretAbs - hit.strip));
           edRef.current?.setPendingCaret(newCaret);
-          if (hit.type === 'code') setFocusCode(true);
+          if (isCodeLike(hit.type)) setFocusCode(true);
           return;
         }
         if (textOf(value) === '---') {
@@ -320,6 +315,11 @@ export const BlockItem = memo(function BlockItem({
         useAppStore
           .getState()
           .updateBlock(block.id, { type: 'code', language: 'texto simples' }, 'structural');
+        setFocusCode(true);
+        return;
+      }
+      if (cmd.type === 'equation' || cmd.type === 'mermaid') {
+        useAppStore.getState().updateBlock(block.id, { type: cmd.type }, 'structural');
         setFocusCode(true);
         return;
       }
@@ -623,7 +623,7 @@ export const BlockItem = memo(function BlockItem({
       return;
     }
     useAppStore.getState().updateBlock(block.id, patchForType(type, live()), 'structural');
-    if (type === 'code') setFocusCode(true);
+    if (isCodeLike(type)) setFocusCode(true);
     else if (isHeadingType(type)) edRef.current?.setPendingCaret({ idx: 0, offset: 0 });
   };
 
@@ -728,7 +728,7 @@ export const BlockItem = memo(function BlockItem({
   // Bloco de código
   // -------------------------------------------------------------------------
   useEffect(() => {
-    if (block.type === 'code' && focusCode) {
+    if (isCodeLike(block.type) && focusCode) {
       const t = textareaRef.current;
       if (t) {
         t.focus();
@@ -782,11 +782,12 @@ export const BlockItem = memo(function BlockItem({
   }
 
   const isChecked = block.type === 'to_do' && block.checked;
-  const isCode = block.type === 'code';
+  const isCode = isCodeLike(block.type);
   const isImage = block.type === 'image';
+  const isEmbed = block.type === 'embed';
   const isTable = block.type === 'table';
   const isColumns = block.type === 'columns';
-  const isTextual = !isCode && !isImage && !isTable && !isColumns;
+  const isTextual = !isCode && !isImage && !isTable && !isColumns && !isEmbed;
   const isToggle = block.type === 'toggle' || isToggleHeading(block.type);
   const isEmpty = isEmptyContent(block.content);
   const headingLevel = block.type === 'heading_1' || block.type === 'toggle_heading_1'
@@ -896,7 +897,23 @@ export const BlockItem = memo(function BlockItem({
         )}
 
         {isCode ? (
-          <div className="code-wrap">
+          <div className={`code-wrap code-kind-${block.type}`}>
+            {block.type === 'code' ? (
+            <>
+            <button
+              className="code-copy"
+              title="Copiar código"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.stopPropagation();
+                void navigator.clipboard?.writeText(textOf(live().content));
+                const el = e.currentTarget;
+                el.classList.add('is-done');
+                setTimeout(() => el.classList.remove('is-done'), 1200);
+              }}
+            >
+              <Copy size={12} /> <span>Copiar</span>
+            </button>
             <select
               className="code-lang"
               value={block.language ?? 'texto simples'}
@@ -911,12 +928,33 @@ export const BlockItem = memo(function BlockItem({
                 </option>
               ))}
             </select>
+            </>
+            ) : (
+              <span className="code-lang code-kind-label">{block.type === 'equation' ? 'LaTeX' : 'Mermaid'}</span>
+            )}
+            {block.type === 'code' && (
+              <pre
+                className="code-editor code-highlight hljs"
+                aria-hidden
+                dangerouslySetInnerHTML={{ __html: highlightCode(textOf(block.content), block.language) }}
+              />
+            )}
             <textarea
               ref={textareaRef}
               className="code-editor"
               value={textOf(block.content)}
               spellCheck={false}
-              placeholder="// escreva seu código aqui…"
+              placeholder={
+                block.type === 'equation'
+                  ? '\\int_0^1 x^2\\,dx = \\frac{1}{3}'
+                  : block.type === 'mermaid'
+                    ? 'graph TD\n  A[Ideia] --> B[Projeto]'
+                    : '// escreva seu código aqui…'
+              }
+              onScroll={(e) => {
+                const pre = e.currentTarget.previousElementSibling;
+                if (pre instanceof HTMLElement) pre.scrollLeft = e.currentTarget.scrollLeft;
+              }}
               onChange={(e) =>
                 useAppStore.getState().setBlockContent(block.id, fromPlainText(e.target.value))
               }
@@ -951,14 +989,39 @@ export const BlockItem = memo(function BlockItem({
                   }
                   if (e.key === 'ArrowDown' && atLastLine) {
                     e.preventDefault();
-                    ctx.focusBlock(ctx.flat[entry.flatIndex + 1]?.id, 'start');
+                    const nextId = ctx.flat[entry.flatIndex + 1]?.id;
+                    // Último bloco da página: cria um parágrafo para continuar escrevendo.
+                    ctx.focusBlock(
+                      nextId ??
+                        useAppStore
+                          .getState()
+                          .createBlock(pageId, entry.parentId, entry.indexInParent + 1, 'paragraph'),
+                      'start'
+                    );
                     return;
                   }
+                }
+                // Ctrl+Enter sai do bloco e abre um parágrafo logo abaixo.
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  const newId = useAppStore
+                    .getState()
+                    .createBlock(pageId, entry.parentId, entry.indexInParent + 1, 'paragraph');
+                  ctx.focusBlock(newId, 'start');
+                  return;
                 }
               }}
               onFocus={() => ctx.setFocusedBlock(block.id)}
             />
+            {block.type === 'equation' && (
+              <Suspense fallback={null}>
+                <MathPreview tex={textOf(block.content)} />
+              </Suspense>
+            )}
+            {block.type === 'mermaid' && <MermaidPreview source={textOf(block.content)} />}
           </div>
+        ) : isEmbed ? (
+          <EmbedBlock block={block} />
         ) : isImage ? (
           <ImageBlock block={block} />
         ) : isTable ? (

@@ -3,12 +3,25 @@
 // ---------------------------------------------------------------------------
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, History, ImagePlus, MoreHorizontal, Star } from 'lucide-react';
+import {
+  Download,
+  FileCode2,
+  FileText,
+  Focus,
+  History,
+  ImagePlus,
+  MoreHorizontal,
+  MoveHorizontal,
+  Printer,
+  Star,
+  Type,
+} from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
 import { formatDate } from '@/lib/utils';
 import { textOf } from '@/lib/richText';
-import { countWordsInBlocks } from '@/lib/words';
-import type { Page, PageCover, RichText } from '@/types';
+import { countCharsInBlocks, countWordsInBlocks, readingMinutes } from '@/lib/words';
+import { useUiStore } from '@/store/uiStore';
+import type { Page, PageCover, PageFont, RichText } from '@/types';
 import { BlocksArea } from './BlocksArea';
 import { EditableText } from './EditableText';
 import { EmojiPicker } from '@/components/EmojiPicker';
@@ -17,6 +30,12 @@ import { TagEditor } from '@/components/TagEditor';
 import { VersionHistoryModal } from '@/components/VersionHistoryModal';
 import { Menu } from '@/components/Menu';
 import { exportPageToFile } from '@/lib/transfer';
+
+const FONT_OPTIONS: Array<{ id: PageFont; label: string }> = [
+  { id: 'sans', label: 'Padrão' },
+  { id: 'serif', label: 'Serifa (Lora)' },
+  { id: 'mono', label: 'Mono' },
+];
 
 // Intervalos para o histórico automático de versões.
 const lastSnapshotTimes: Record<string, number> = {};
@@ -51,7 +70,7 @@ export function EditorPage({ pageId }: { pageId: string }) {
   if (!page) return null;
 
   return (
-    <div className="page">
+    <div className={`page page-font-${page.font ?? 'sans'}${page.fullWidth ? ' is-full-width' : ''}`}>
       <div className="page-content">
         <PageHeader page={page} />
         <BlocksArea key={pageId} page={page} />
@@ -71,6 +90,8 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
   const menuBtnRef = useRef<HTMLButtonElement>(null);
 
   const wordCount = useMemo(() => countWordsInBlocks(blocks, page), [blocks, page]);
+  const charCount = useMemo(() => countCharsInBlocks(blocks, page), [blocks, page]);
+  const focusMode = useUiStore((s) => s.focusMode);
   const hasIcon = !!page.icon || !!page.iconImage;
 
   // Fecha o seletor de emojis ao clicar fora.
@@ -148,6 +169,24 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
       ? [{ label: 'Remover capa', onClick: removeCover }]
       : []),
     {
+      label: 'Estilo do texto',
+      icon: <Type size={14} />,
+      children: FONT_OPTIONS.map((f) => ({
+        label: `${(page.font ?? 'sans') === f.id ? '✓ ' : ''}${f.label}`,
+        onClick: () => updatePage(page.id, { font: f.id }, 'structural'),
+      })),
+    },
+    {
+      label: page.fullWidth ? 'Largura padrão' : 'Largura total',
+      icon: <MoveHorizontal size={14} />,
+      onClick: () => updatePage(page.id, { fullWidth: !page.fullWidth }, 'structural'),
+    },
+    {
+      label: focusMode ? 'Sair do modo foco' : 'Modo foco (Ctrl+Shift+F)',
+      icon: <Focus size={14} />,
+      onClick: () => useUiStore.getState().toggleFocusMode(),
+    },
+    {
       label: 'Histórico de versões',
       icon: <History size={14} />,
       onClick: () => setHistoryOpen(true),
@@ -158,9 +197,14 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
       onClick: toggleFavorite,
     },
     {
-      label: 'Exportar página',
+      label: 'Exportar',
       icon: <Download size={14} />,
-      onClick: () => exportPageToFile(page.id),
+      children: [
+        { label: 'ANOTADIN (.anotadin.json)', icon: <Download size={14} />, onClick: () => exportPageToFile(page.id) },
+        { label: 'Markdown (.md)', icon: <FileText size={14} />, onClick: () => void import('@/lib/exportFormats').then((m) => m.exportMarkdown(page.id)) },
+        { label: 'HTML (.html)', icon: <FileCode2 size={14} />, onClick: () => void import('@/lib/exportFormats').then((m) => m.exportHtml(page.id)) },
+        { label: 'PDF (imprimir)', icon: <Printer size={14} />, onClick: () => void import('@/lib/exportFormats').then((m) => m.printPage(page.id)) },
+      ],
     },
   ];
 
@@ -195,6 +239,11 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
             <button onClick={openCoverPicker}>Alterar capa</button>
             <button onClick={removeCover}>Remover</button>
           </div>
+          {page.cover.credit && (
+            <a className="page-cover-credit" href={page.cover.link} target="_blank" rel="noreferrer noopener">
+              Foto: {page.cover.credit}
+            </a>
+          )}
         </div>
       )}
 
@@ -261,6 +310,8 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
         Criado em {formatDate(page.createdAt)}
         {page.updatedAt - page.createdAt > 60_000 && ` · Editado em ${formatDate(page.updatedAt)}`}
         {` · ${wordCount} ${wordCount === 1 ? 'palavra' : 'palavras'}`}
+        {` · ${charCount.toLocaleString('pt-BR')} caracteres`}
+        {wordCount > 0 && ` · ~${readingMinutes(wordCount)} min de leitura`}
       </div>
 
       {pageMenu && (

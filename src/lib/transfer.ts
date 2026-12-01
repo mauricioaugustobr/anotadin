@@ -158,7 +158,11 @@ function cleanRich(v: unknown): RichText {
 function cleanCover(v: unknown): PageCover | null {
   if (!isObj(v)) return null;
   if (v.type === 'image') {
-    const src = safeImageSrc(v.value);
+    const raw = str(v.value);
+    if (/^https:\/\//i.test(raw)) {
+      return { type: 'image', value: raw, credit: str(v.credit).slice(0, 200), link: safeLink(v.link) };
+    }
+    const src = safeImageSrc(raw);
     return src ? { type: 'image', value: src } : null;
   }
   if (v.type === 'gradient' && typeof v.value === 'string' && /^[\w-]+$/.test(v.value)) {
@@ -220,6 +224,7 @@ export function parsePageBundle(text: string): ImportedPages {
     if (isObj(raw.image)) {
       b.image = { src: safeImageSrc(raw.image.src), caption: str(raw.image.caption) };
     }
+    if (typeof raw.embedUrl === 'string' && /^https?:\/\//i.test(raw.embedUrl)) b.embedUrl = raw.embedUrl;
     blocks[id] = b;
     b.children = strArr(raw.children)
       .map((cid) => importBlock(cid, pageId))
@@ -241,6 +246,8 @@ export function parsePageBundle(text: string): ImportedPages {
       cover: cleanCover(raw.cover),
       tags: strArr(raw.tags),
       favorite: false,
+      font: raw.font === 'serif' || raw.font === 'mono' ? raw.font : undefined,
+      fullWidth: raw.fullWidth === true,
       parentId,
       children: [],
       blockOrder: [],

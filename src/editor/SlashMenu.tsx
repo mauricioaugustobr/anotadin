@@ -6,6 +6,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight,
   Code2,
+  GitFork,
+  Link2,
+  Sigma,
   Heading1,
   Heading2,
   Heading3,
@@ -44,6 +47,9 @@ const ICONS: Record<BlockType, React.ReactNode> = {
   table: <Table size={16} />,
   columns: <LayoutGrid size={16} />,
   divider: <Minus size={16} />,
+  equation: <Sigma size={16} />,
+  mermaid: <GitFork size={16} />,
+  embed: <Link2 size={16} />,
 };
 
 interface SlashMenuProps {
