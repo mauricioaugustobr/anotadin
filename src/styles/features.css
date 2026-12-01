@@ -1388,3 +1388,24 @@
   transition: opacity 150ms ease;
 }
 .page-cover:hover .page-cover-credit { opacity: 1; }
+
+/* Estilo do texto, largura total e modo foco */
+
+.page-font-serif .page-content { font-family: 'Lora', Georgia, 'Times New Roman', serif; }
+.page-font-mono .page-content { font-family: var(--font-mono); }
+.page-font-mono .page-content .block-editable { font-size: 0.94em; }
+.page.is-full-width .page-content { max-width: none; }
+.is-focus-mode .page-content { padding-top: 96px; }
+.focus-exit {
+  position: fixed;
+  top: 12px;
+  right: 16px;
+  z-index: 60;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  padding: 4px 10px;
+  border-radius: 6px;
+  opacity: 0.35;
+  transition: opacity 150ms ease, background 100ms ease;
+}
+.focus-exit:hover { opacity: 1; background: var(--bg-hover); }

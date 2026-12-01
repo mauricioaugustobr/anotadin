@@ -40,6 +40,24 @@ export function countWordsInBlocks(blocks: Record<string, Block>, page: Page): n
   return total;
 }
 
+/** Caracteres do texto dos blocos da página (sem contar subpáginas). */
+export function countCharsInBlocks(blocks: Record<string, Block>, page: Page): number {
+  let total = 0;
+  const walk = (id: string) => {
+    const b = blocks[id];
+    if (!b) return;
+    total += textOf(b.content).length;
+    b.children.forEach(walk);
+  };
+  page.blockOrder.forEach(walk);
+  return total;
+}
+
+/** Minutos de leitura a ~200 palavras por minuto. */
+export function readingMinutes(words: number): number {
+  return Math.max(1, Math.ceil(words / 200));
+}
+
 export function countAllWords(pages: Record<string, Page>, blocks: Record<string, Block>): number {
   let total = 0;
   for (const page of Object.values(pages)) {

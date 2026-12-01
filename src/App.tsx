@@ -99,6 +99,7 @@ export default function App() {
   const searchOpen = useUiStore((s) => s.searchOpen);
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
   const showToday = useUiStore((s) => s.showToday);
+  const focusMode = useUiStore((s) => s.focusMode);
   const setSidebarOpen = useUiStore((s) => s.setSidebarOpen);
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
   const createPage = useAppStore((s) => s.createPage);
@@ -186,6 +187,11 @@ export default function App() {
         useUiStore.getState().toggleTheme();
         return;
       }
+      if (mod && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        useUiStore.getState().toggleFocusMode();
+        return;
+      }
       if (mod && e.shiftKey && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         createPage({ parentId: null });
@@ -219,10 +225,10 @@ export default function App() {
   const pageExists = currentPageId !== null && !!pages[currentPageId];
 
   return (
-    <div className="app">
-      <Topbar />
+    <div className={`app${focusMode ? ' is-focus-mode' : ''}`}>
+      {!focusMode && <Topbar />}
       <div className="app-body">
-        <Sidebar />
+        {!focusMode && <Sidebar />}
         <main className="main">
           {showToday ? (
             <TodayPage />
@@ -242,7 +248,16 @@ export default function App() {
         </main>
       </div>
 
-      {sidebarOpen && (
+      {focusMode && (
+        <button
+          className="focus-exit"
+          title="Sair do modo foco (Ctrl+Shift+F)"
+          onClick={() => useUiStore.getState().toggleFocusMode()}
+        >
+          Sair do modo foco
+        </button>
+      )}
+      {sidebarOpen && !focusMode && (
         <button
           className="sidebar-backdrop"
           aria-label="Fechar barra lateral"

@@ -2,7 +2,7 @@
 // BlockItem — renderização e comportamento de um bloco individual
 // ---------------------------------------------------------------------------
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight, Copy, GripVertical, ImagePlus, Plus } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
 import {
@@ -38,9 +38,10 @@ import { TableBlock, tableOps } from './TableBlock';
 import { ColumnsBlock } from './ColumnsBlock';
 import { ImageBlock } from './ImageBlock';
 import { EmbedBlock } from './EmbedBlock';
-import { MathPreview } from './MathPreview';
 import { MermaidPreview } from './MermaidPreview';
 import { CODE_LANGUAGES, highlightCode } from '@/lib/highlight';
+
+const MathPreview = lazy(() => import('./MathPreview'));
 
 const PLACEHOLDERS: Record<BlockType, string> = {
   paragraph: "Digite '/' para comandos…",
@@ -995,7 +996,11 @@ export const BlockItem = memo(function BlockItem({
               }}
               onFocus={() => ctx.setFocusedBlock(block.id)}
             />
-            {block.type === 'equation' && <MathPreview tex={textOf(block.content)} />}
+            {block.type === 'equation' && (
+              <Suspense fallback={null}>
+                <MathPreview tex={textOf(block.content)} />
+              </Suspense>
+            )}
             {block.type === 'mermaid' && <MermaidPreview source={textOf(block.content)} />}
           </div>
         ) : isEmbed ? (

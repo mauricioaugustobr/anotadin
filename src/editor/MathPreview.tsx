@@ -14,3 +14,4 @@ export function MathPreview({ tex }: { tex: string }) {
   if (!html) return <div className="math-preview is-empty">Escreva uma fórmula LaTeX, ex.: E = mc^2</div>;
   return <div className="math-preview" dangerouslySetInnerHTML={{ __html: html }} />;
 }
+export default MathPreview;

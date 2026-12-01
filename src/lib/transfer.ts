@@ -246,6 +246,8 @@ export function parsePageBundle(text: string): ImportedPages {
       cover: cleanCover(raw.cover),
       tags: strArr(raw.tags),
       favorite: false,
+      font: raw.font === 'serif' || raw.font === 'mono' ? raw.font : undefined,
+      fullWidth: raw.fullWidth === true,
       parentId,
       children: [],
       blockOrder: [],
