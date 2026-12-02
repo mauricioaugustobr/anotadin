@@ -17,6 +17,7 @@ import type { Block, Page, PageCover, PageVersion, PersistedData } from '@/types
 export interface UiPrefs {
   theme: 'light' | 'dark';
   sidebarSort?: 'manual' | 'az' | 'recent';
+  sidebarWidth?: number;
 }
 
 export interface AppSnapshot {
@@ -153,7 +154,8 @@ function sameMeta(a: AppSnapshot, b: AppSnapshot): boolean {
     a.data.rootPageIds === b.data.rootPageIds &&
     a.data.currentPageId === b.data.currentPageId &&
     a.ui.theme === b.ui.theme &&
-    a.ui.sidebarSort === b.ui.sidebarSort
+    a.ui.sidebarSort === b.ui.sidebarSort &&
+    a.ui.sidebarWidth === b.ui.sidebarWidth
   );
 }
 

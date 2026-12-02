@@ -6,9 +6,20 @@ import { create } from 'zustand';
 import type { Theme } from '@/types';
 import type { SidebarSort } from '@/lib/tags';
 
+/** Limites da largura da barra lateral (px). */
+export const SIDEBAR_MIN = 200;
+export const SIDEBAR_MAX = 480;
+export const SIDEBAR_DEFAULT = 264;
+
+export function clampSidebarWidth(w: number): number {
+  return Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w)));
+}
+
 interface UiState {
   theme: Theme;
   sidebarOpen: boolean;
+  /** Largura da barra lateral no desktop (px), ajustável arrastando a borda. */
+  sidebarWidth: number;
   searchOpen: boolean;
   saveState: 'idle' | 'saving' | 'saved';
 
@@ -24,6 +35,7 @@ interface UiState {
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
   setSidebarOpen: (open: boolean) => void;
+  setSidebarWidth: (width: number) => void;
   setSearchOpen: (open: boolean) => void;
   setSaveState: (state: 'idle' | 'saving' | 'saved') => void;
   setShowToday: (show: boolean) => void;
@@ -35,6 +47,7 @@ interface UiState {
 export const useUiStore = create<UiState>()((set) => ({
   theme: 'light',
   sidebarOpen: true,
+  sidebarWidth: SIDEBAR_DEFAULT,
   searchOpen: false,
   saveState: 'idle',
   showToday: false,
@@ -45,6 +58,7 @@ export const useUiStore = create<UiState>()((set) => ({
   setTheme: (theme) => set({ theme }),
   toggleTheme: () => set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })),
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
+  setSidebarWidth: (width) => set({ sidebarWidth: clampSidebarWidth(width) }),
   setSearchOpen: (open) => set({ searchOpen: open }),
   setSaveState: (saveState) => set({ saveState }),
   setShowToday: (show) => set({ showToday: show }),
