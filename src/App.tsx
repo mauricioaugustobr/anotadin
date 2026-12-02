@@ -6,28 +6,21 @@ import { useEffect } from 'react';
 import { FilePlus2, Plus } from 'lucide-react';
 import { useAppStore, performRedo, performUndo, restoreSnapshot } from '@/store/appStore';
 import { useUiStore } from '@/store/uiStore';
-import { dbGet, dbSet } from '@/lib/db';
+import { loadSaved, markSaved, saveChanges, type AppSnapshot, type LoadResult } from '@/lib/persist';
 import { seedData } from '@/lib/seed';
-import type { PersistedData } from '@/types';
 import { Topbar } from '@/components/Topbar';
 import { Sidebar } from '@/components/Sidebar';
 import { SearchModal } from '@/components/SearchModal';
 import { TodayPage } from '@/components/TodayPage';
 import { EditorPage } from '@/editor/EditorPage';
 
-interface PersistedSnapshot {
-  v: number;
-  data: PersistedData;
-  ui: { theme: 'light' | 'dark'; sidebarSort?: 'manual' | 'az' | 'recent' };
-}
-
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let pendingSave: PersistedSnapshot | null = null;
+let savePending = false;
+let saving: Promise<void> = Promise.resolve();
 
-function buildSnapshot(): PersistedSnapshot {
+function buildSnapshot(): AppSnapshot {
   const state = useAppStore.getState();
   return {
-    v: 1,
     data: {
       pages: state.pages,
       blocks: state.blocks,
@@ -42,25 +35,27 @@ function buildSnapshot(): PersistedSnapshot {
   };
 }
 
-async function flushSave(): Promise<void> {
+function flushSave(): Promise<void> {
   if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
   }
-  if (!pendingSave) return;
-  const snap = pendingSave;
-  pendingSave = null;
-  try {
-    await dbSet('state', snap);
-    useUiStore.getState().setSaveState('saved');
-  } catch {
-    useUiStore.getState().setSaveState('idle');
-  }
+  if (!savePending) return saving;
+  savePending = false;
+  // Um salvamento por vez, sempre com o estado mais recente.
+  saving = saving.then(async () => {
+    try {
+      await saveChanges(buildSnapshot());
+      if (!savePending) useUiStore.getState().setSaveState('saved');
+    } catch {
+      useUiStore.getState().setSaveState('idle');
+    }
+  });
+  return saving;
 }
 
 function scheduleSave(): void {
-  const snap = buildSnapshot();
-  pendingSave = snap;
+  savePending = true;
   useUiStore.getState().setSaveState('saving');
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => void flushSave(), 600);
@@ -69,19 +64,31 @@ function scheduleSave(): void {
 let loadPromise: Promise<void> | null = null;
 
 async function doLoadApp(): Promise<void> {
+  let result: LoadResult = { kind: 'empty' };
   try {
-    const snap = await dbGet<PersistedSnapshot>('state');
-    if (snap && snap.v === 1 && snap.data?.pages && Object.keys(snap.data.pages).length > 0) {
-      useAppStore.getState().hydrate(snap.data);
-      useUiStore.setState({
-        theme: snap.ui?.theme ?? 'light',
-        sidebarSort: snap.ui?.sidebarSort ?? 'manual',
-      });
-    } else {
-      useAppStore.getState().hydrate(seedData());
-    }
+    result = await loadSaved();
   } catch {
+    // Banco indisponível (ex.: navegação privada antiga): segue com o exemplo.
+  }
+  if (result.kind === 'empty') {
     useAppStore.getState().hydrate(seedData());
+    return;
+  }
+  useAppStore.getState().hydrate(result.snap.data);
+  useUiStore.setState({
+    theme: result.snap.ui?.theme ?? 'light',
+    sidebarSort: result.snap.ui?.sidebarSort ?? 'manual',
+  });
+  if (result.kind === 'v2') {
+    markSaved(buildSnapshot());
+  } else {
+    // Migração do formato antigo: grava tudo por partes e só então apaga a
+    // chave antiga, na mesma transação.
+    try {
+      await saveChanges(buildSnapshot());
+    } catch {
+      // Fica para o próximo salvamento; a chave antiga continua intacta.
+    }
   }
 }
 

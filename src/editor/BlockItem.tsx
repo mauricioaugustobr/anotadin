@@ -39,7 +39,7 @@ import { ColumnsBlock } from './ColumnsBlock';
 import { ImageBlock } from './ImageBlock';
 import { EmbedBlock } from './EmbedBlock';
 import { MermaidPreview } from './MermaidPreview';
-import { CODE_LANGUAGES, highlightCode } from '@/lib/highlight';
+import { CODE_LANGUAGES, highlightCode, isHighlighterLoaded, loadHighlighter } from '@/lib/highlight';
 
 const MathPreview = lazy(() => import('./MathPreview'));
 
@@ -128,6 +128,18 @@ export const BlockItem = memo(function BlockItem({
   const [calloutOpen, setCalloutOpen] = useState(false);
 
   const pageId = ctx.pageId;
+
+  // Baixa o highlight.js só quando existe um bloco de código na tela.
+  const [, setHighlighterReady] = useState(isHighlighterLoaded);
+  useEffect(() => {
+    if (block.type !== 'code' || isHighlighterLoaded()) return;
+    let alive = true;
+    void loadHighlighter().then(() => alive && setHighlighterReady(true));
+    return () => {
+      alive = false;
+    };
+  }, [block.type]);
+
 
   // Estado "ao vivo" do bloco — sempre mais recente que as props durante
   // sequências rápidas de eventos (input seguido de keydown no mesmo ciclo).

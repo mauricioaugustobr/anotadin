@@ -75,10 +75,10 @@ let undoStack: Snapshot[] = [];
 let redoStack: Snapshot[] = [];
 let lastContentPush = 0;
 
+// O immer nunca altera um estado já publicado (e o congela), então guardar
+// as referências basta. Antes cada passo de undo clonava o app inteiro.
 function capture(state: AppState): Snapshot {
-  return JSON.parse(
-    JSON.stringify({ pages: state.pages, blocks: state.blocks, rootPageIds: state.rootPageIds })
-  ) as Snapshot;
+  return { pages: state.pages, blocks: state.blocks, rootPageIds: state.rootPageIds };
 }
 
 function pushHistory(state: AppState, kind: 'content' | 'structural'): void {
