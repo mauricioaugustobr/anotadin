@@ -12,6 +12,7 @@ import { PAGE_TEMPLATES, type PageTemplate } from '@/lib/templates';
 import { importPageFromFile } from '@/lib/transfer';
 import { PageTreeItem } from './PageTreeItem';
 import { Menu, type MenuItemSpec } from './Menu';
+import { LogoLockup } from './Logo';
 
 export function Sidebar() {
   const rootPageIds = useAppStore((s) => s.rootPageIds);
@@ -181,8 +182,7 @@ export function Sidebar() {
     >
       <div className="sidebar-head">
         <span className="logo">
-          <span className="logo-mark">A</span>
-          <span className="logo-text">ANOTADIN</span>
+          <LogoLockup className="logo-lockup" />
         </span>
       </div>
 

@@ -10,6 +10,7 @@ import { loadSaved, markSaved, saveChanges, type AppSnapshot, type LoadResult } 
 import { seedData } from '@/lib/seed';
 import { Topbar } from '@/components/Topbar';
 import { Sidebar } from '@/components/Sidebar';
+import { LogoLockup } from '@/components/Logo';
 import { SearchModal } from '@/components/SearchModal';
 import { TodayPage } from '@/components/TodayPage';
 import { EditorPage } from '@/editor/EditorPage';
@@ -234,8 +235,7 @@ export default function App() {
   if (!loaded) {
     return (
       <div className="app-loading">
-        <span className="logo-mark big">A</span>
-        <span className="app-loading-text">ANOTADIN</span>
+        <LogoLockup className="logo-lockup big" />
       </div>
     );
   }

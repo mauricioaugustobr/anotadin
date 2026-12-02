@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#2f6feb"/>
-  <text x="32" y="45" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="36" font-weight="800" fill="#ffffff" text-anchor="middle">A</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><path fill="#FFF6EA" fill-rule="evenodd" d="M198.0,0.0 L58.0,0.0 L40.1,2.8 L23.9,11.1 L11.1,23.9 L2.8,40.1 L0.0,58.0 L0.0,198.0 L2.8,215.9 L11.1,232.1 L23.9,244.9 L40.1,253.2 L58.0,256.0 L198.0,256.0 L215.9,253.2 L232.1,244.9 L244.9,232.1 L253.2,215.9 L256.0,198.0 L256.0,58.0 L253.2,40.1 L244.9,23.9 L232.1,11.1 L215.9,2.8 Z"/><path fill="#F28C28" fill-rule="evenodd" d="M128.0,57.3 L107.2,102.0 L148.8,102.0 Z"/><path fill="#1E2A3B" fill-rule="nonzero" d="M173.5,155.3 L152.2,109.4 L103.8,109.4 L62.3,198.7 L92.4,198.7 L103.9,173.9 L152.1,173.9 L163.6,198.7 L193.7,198.7 L182.2,173.9 Z M143.5,155.3 L112.5,155.3 L128.0,122.0 Z"/></svg>

@@ -2,7 +2,7 @@
    ANOTADIN — service worker (cache offline, atualização automática)
 --------------------------------------------------------------------------- */
 
-const CACHE = 'anotadin-v5';
+const CACHE = 'anotadin-v6';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
