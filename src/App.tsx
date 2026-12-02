@@ -5,7 +5,7 @@
 import { useEffect } from 'react';
 import { FilePlus2, Plus } from 'lucide-react';
 import { useAppStore, performRedo, performUndo, restoreSnapshot } from '@/store/appStore';
-import { useUiStore } from '@/store/uiStore';
+import { SIDEBAR_DEFAULT, clampSidebarWidth, useUiStore } from '@/store/uiStore';
 import { loadSaved, markSaved, saveChanges, type AppSnapshot, type LoadResult } from '@/lib/persist';
 import { seedData } from '@/lib/seed';
 import { Topbar } from '@/components/Topbar';
@@ -31,6 +31,7 @@ function buildSnapshot(): AppSnapshot {
     ui: {
       theme: useUiStore.getState().theme,
       sidebarSort: useUiStore.getState().sidebarSort,
+      sidebarWidth: useUiStore.getState().sidebarWidth,
     },
   };
 }
@@ -78,6 +79,7 @@ async function doLoadApp(): Promise<void> {
   useUiStore.setState({
     theme: result.snap.ui?.theme ?? 'light',
     sidebarSort: result.snap.ui?.sidebarSort ?? 'manual',
+    sidebarWidth: clampSidebarWidth(result.snap.ui?.sidebarWidth ?? SIDEBAR_DEFAULT),
   });
   if (result.kind === 'v2') {
     markSaved(buildSnapshot());
@@ -121,7 +123,16 @@ export default function App() {
   useEffect(() => {
     if (!loaded) return;
     const unsub = useAppStore.subscribe(() => scheduleSave());
-    return unsub;
+    // Preferências de interface também salvam sozinhas (tema, ordem, largura).
+    const unsubUi = useUiStore.subscribe((s, prev) => {
+      if (s.theme !== prev.theme || s.sidebarSort !== prev.sidebarSort || s.sidebarWidth !== prev.sidebarWidth) {
+        scheduleSave();
+      }
+    });
+    return () => {
+      unsub();
+      unsubUi();
+    };
   }, [loaded]);
 
   // Salva ao sair/ocultar a aba.

@@ -179,6 +179,45 @@
   z-index: 70;
 }
 
+/* Alça de redimensionar na borda direita */
+.sidebar-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 2;
+}
+
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 2px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.sidebar-resizer:hover::after,
+.sidebar-resizer:focus-visible::after,
+.is-resizing-sidebar .sidebar-resizer::after {
+  background: var(--accent, #2383e2);
+  opacity: 0.6;
+}
+
+.sidebar-resizer:focus-visible {
+  outline: none;
+}
+
+body.is-resizing-sidebar {
+  cursor: col-resize;
+  user-select: none;
+}
+
 .sidebar-head {
   padding: 6px 4px 10px;
   display: flex;
@@ -445,6 +484,11 @@
     transition: transform 200ms ease;
     box-shadow: none;
     background: var(--bg-sidebar);
+    width: min(var(--sidebar-width), 85vw);
+  }
+
+  .sidebar-resizer {
+    display: none;
   }
 
   .sidebar.is-open {

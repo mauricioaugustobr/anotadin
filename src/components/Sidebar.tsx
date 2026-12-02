@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpDown, ChevronDown, Filter, Plus, Star, Sun, Upload, X } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
-import { useUiStore } from '@/store/uiStore';
+import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useUiStore } from '@/store/uiStore';
 import { collectTags, pagesMatchingTag, sortPageIds, tagColor } from '@/lib/tags';
 import { countAllWords } from '@/lib/words';
 import { PAGE_TEMPLATES, type PageTemplate } from '@/lib/templates';
@@ -23,6 +23,8 @@ export function Sidebar() {
   const deleteBlock = useAppStore((s) => s.deleteBlock);
   const setCurrentPage = useAppStore((s) => s.setCurrentPage);
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
+  const sidebarWidth = useUiStore((s) => s.sidebarWidth);
+  const setSidebarWidth = useUiStore((s) => s.setSidebarWidth);
   const showToday = useUiStore((s) => s.showToday);
   const setShowToday = useUiStore((s) => s.setShowToday);
   const sidebarSort = useUiStore((s) => s.sidebarSort);
@@ -77,6 +79,36 @@ export function Sidebar() {
         : sortPageIds(pages, rootPageIds, sidebarSort)),
     [pages, rootPageIds, sidebarSort, visibleIds]
   );
+
+  // Arrastar a borda direita muda a largura; duplo clique volta ao padrão.
+  const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startWidth = useUiStore.getState().sidebarWidth;
+    document.body.classList.add('is-resizing-sidebar');
+    const onMove = (ev: PointerEvent) => setSidebarWidth(startWidth + ev.clientX - startX);
+    const onUp = () => {
+      document.body.classList.remove('is-resizing-sidebar');
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onUp);
+      handle.removeEventListener('pointercancel', onUp);
+    };
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onUp);
+    handle.addEventListener('pointercancel', onUp);
+  };
+
+  const resizeByKey = (e: React.KeyboardEvent) => {
+    const step = e.shiftKey ? 48 : 16;
+    if (e.key === 'ArrowLeft') setSidebarWidth(sidebarWidth - step);
+    else if (e.key === 'ArrowRight') setSidebarWidth(sidebarWidth + step);
+    else if (e.key === 'Home') setSidebarWidth(SIDEBAR_DEFAULT);
+    else return;
+    e.preventDefault();
+  };
 
   const handleNewPage = useCallback(() => {
     createPage({ parentId: null });
@@ -143,7 +175,10 @@ export function Sidebar() {
   ];
 
   return (
-    <aside className={`sidebar${sidebarOpen ? ' is-open' : ''}`}>
+    <aside
+      className={`sidebar${sidebarOpen ? ' is-open' : ''}`}
+      style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
+    >
       <div className="sidebar-head">
         <span className="logo">
           <span className="logo-mark">A</span>
@@ -268,6 +303,21 @@ export function Sidebar() {
           {Object.keys(pages).length} páginas · {totalWords.toLocaleString('pt-BR')} palavras
         </span>
       </div>
+
+      <div
+        className="sidebar-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Redimensionar barra lateral"
+        aria-valuenow={sidebarWidth}
+        aria-valuemin={SIDEBAR_MIN}
+        aria-valuemax={SIDEBAR_MAX}
+        title="Arraste para ajustar a largura · duplo clique volta ao padrão"
+        tabIndex={0}
+        onPointerDown={startResize}
+        onDoubleClick={() => setSidebarWidth(SIDEBAR_DEFAULT)}
+        onKeyDown={resizeByKey}
+      />
 
       {templatesMenu && (
         <Menu x={templatesMenu.x} y={templatesMenu.y} items={templateItems} onClose={() => setTemplatesMenu(null)} minWidth={220} />
