@@ -231,32 +231,21 @@ body.is-resizing-sidebar {
   user-select: none;
 }
 
-.logo-mark {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  background: linear-gradient(135deg, #2f6feb, #6ea0ff);
-  color: #fff;
-  font-weight: 800;
-  font-size: 15px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 6px rgba(47, 111, 235, 0.35);
+/* Logo (opção A · Ponta): tinta acompanha o tema, ponta sempre laranja */
+.logo-lockup {
+  --logo-tip: #f28c28;
+  display: block;
+  height: 30px;
+  width: auto;
+  color: #1e2a3b;
 }
 
-.logo-mark.big {
-  width: 56px;
+[data-theme='dark'] .logo-lockup {
+  color: #f3eee6;
+}
+
+.logo-lockup.big {
   height: 56px;
-  font-size: 32px;
-  border-radius: 15px;
-}
-
-.logo-text {
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  font-size: 14.5px;
-  color: var(--text);
 }
 
 .new-page-btn {
