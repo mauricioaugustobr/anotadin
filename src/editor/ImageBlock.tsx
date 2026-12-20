@@ -2,6 +2,7 @@
 // Bloco de imagem: enviar, substituir e legenda
 // ---------------------------------------------------------------------------
 
+import { DocumentPreview } from './DocumentPreview';
 import { useRef } from 'react';
 import { ImagePlus, RefreshCw } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
@@ -22,9 +23,11 @@ export function ImageBlock({ block }: { block: Block }) {
 
   return (
     <div className="image-block">
-      {src ? (
+      {block.image?.pdf ? (
+        <DocumentPreview pdf={block.image.pdf} name={block.image.filename || 'Documento.pdf'} />
+      ) : src ? (
         <div className="image-frame">
-          <img src={src} alt={caption} />
+          <img src={src} alt={block.image?.alt ?? caption} />
           <button
             className="image-replace"
             title="Substituir imagem"
@@ -39,12 +42,20 @@ export function ImageBlock({ block }: { block: Block }) {
           <span>Escolher imagem</span>
         </button>
       )}
-      {(src || caption) && (
+      {src && !block.image?.pdf && (
+        <details className="alt-editor">
+          <summary>Texto alternativo</summary>
+          <input aria-label="Descrição para leitores de tela" value={block.image?.alt ?? caption}
+            placeholder="Descreva o que aparece na imagem…"
+            onChange={e => updateBlock(block.id, {image: {...block.image!, alt:e.target.value}})} />
+        </details>
+      )}
+      {(src || caption || block.image?.pdf) && (
         <input
-          className="image-caption"
+          className="image-caption" aria-label="Legenda"
           value={caption}
           placeholder="Escreva uma legenda…"
-          onChange={(e) => updateBlock(block.id, { image: { src, caption: e.target.value } })}
+          onChange={(e) => updateBlock(block.id, { image: { ...block.image!, caption: e.target.value } })}
         />
       )}
       <input

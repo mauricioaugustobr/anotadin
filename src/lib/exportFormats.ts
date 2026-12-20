@@ -92,7 +92,8 @@ function mdBlocks(ids: string[], ctx: Ctx, depth: number): string[] {
         out.push('---');
         break;
       case 'image':
-        if (b.image?.src) out.push(`![${b.image.caption}](${b.image.src})`);
+        if (b.image?.pdf?.startsWith('data:application/pdf;base64,')) out.push('[Documento PDF](' + b.image.pdf + ')');
+        else if (b.image?.src) out.push(`![${b.image.alt ?? b.image.caption}](${b.image.src})`);
         break;
       case 'table':
         if (b.table) out.push(mdTable(b.table.cells));
@@ -212,7 +213,8 @@ function htmlBlocks(ids: string[], ctx: Ctx): string {
         html += '<hr>';
         break;
       case 'image':
-        if (b.image?.src) html += `<figure><img src="${esc(b.image.src)}" alt=""><figcaption>${esc(b.image.caption)}</figcaption></figure>`;
+        if (b.image?.pdf?.startsWith('data:application/pdf;base64,')) html += `<a download="documento.pdf" href="${esc(b.image.pdf)}">${esc(b.image.filename || 'Documento PDF')}</a>`;
+        else if (b.image?.src) html += `<figure><img src="${esc(b.image.src)}" alt="${esc(b.image.alt ?? b.image.caption)}"><figcaption>${esc(b.image.caption)}</figcaption></figure>`;
         break;
       case 'table':
         if (b.table) html += `<table>${b.table.cells.map((r, i) => `<tr>${r.map((c) => (i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`)).join('')}</tr>`).join('')}</table>`;

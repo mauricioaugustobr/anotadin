@@ -4,6 +4,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ListChecks,
   Download,
   FileCode2,
   FileText,
@@ -22,6 +23,10 @@ import { textOf } from '@/lib/richText';
 import { countCharsInBlocks, countWordsInBlocks, readingMinutes } from '@/lib/words';
 import { useUiStore } from '@/store/uiStore';
 import type { Page, PageCover, PageFont, RichText } from '@/types';
+import NoteTools from '@/components/NoteTools';
+import { BatchEdit } from './BatchEdit';
+import { makeBlock } from '@/lib/blocks';
+import { readDocument } from './DocumentPreview';
 import { BlocksArea } from './BlocksArea';
 import { EditableText } from './EditableText';
 import { EmojiPicker } from '@/components/EmojiPicker';
@@ -73,6 +78,7 @@ export function EditorPage({ pageId }: { pageId: string }) {
     <div className={`page page-font-${page.font ?? 'sans'}${page.fullWidth ? ' is-full-width' : ''}`}>
       <div className="page-content">
         <PageHeader page={page} />
+        <NoteTools pageId={page.id} />
         <BlocksArea key={pageId} page={page} />
         <div className="page-bottom-spacer" />
       </div>
@@ -87,6 +93,34 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
   const [coverPicker, setCoverPicker] = useState<{ x: number; y: number } | null>(null);
   const [pageMenu, setPageMenu] = useState<{ x: number; y: number } | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [batch, setBatch] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const pdfInput = useRef<HTMLInputElement>(null);
+  const addPdf = async (file?: File) => {
+    if (!file) return;
+    setUploadError('');
+    try {
+      const image = await readDocument(file);
+      const state = useAppStore.getState();
+      const target = state.pages[page.id];
+      if (!target || target.locked) return;
+      const block = makeBlock('image', page.id);
+      block.image = image;
+      const bid = block.id;
+      state.change((s) => {
+        s.blocks[bid] = block;
+        s.pages[page.id].blockOrder.push(bid);
+        s.pages[page.id].updatedAt = Date.now();
+      });
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>('[data-note-block="' + bid + '"]')
+          ?.scrollIntoView({ block: 'center' })
+      );
+    } catch {
+      setUploadError('Não foi possível abrir o arquivo. Escolha um PDF válido.');
+    }
+  };
   const menuBtnRef = useRef<HTMLButtonElement>(null);
 
   const wordCount = useMemo(() => countWordsInBlocks(blocks, page), [blocks, page]);
@@ -162,12 +196,22 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
   };
 
   const menuItems = [
+    {
+      label: 'Selecionar blocos',
+      icon: <ListChecks size={14} />,
+      disabled: !!page.locked,
+      onClick: () => setBatch(true),
+    },
+    {
+      label: 'Inserir PDF',
+      icon: <FileText size={14} />,
+      disabled: !!page.locked,
+      onClick: () => pdfInput.current?.click(),
+    },
     page.cover
       ? { label: 'Alterar capa', icon: <ImagePlus size={14} />, onClick: openCoverPicker }
       : { label: 'Adicionar capa', icon: <ImagePlus size={14} />, onClick: openCoverPicker },
-    ...(page.cover
-      ? [{ label: 'Remover capa', onClick: removeCover }]
-      : []),
+    ...(page.cover ? [{ label: 'Remover capa', onClick: removeCover }] : []),
     {
       label: 'Estilo do texto',
       icon: <Type size={14} />,
@@ -200,10 +244,26 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
       label: 'Exportar',
       icon: <Download size={14} />,
       children: [
-        { label: 'ANOTADIN (.anotadin.json)', icon: <Download size={14} />, onClick: () => exportPageToFile(page.id) },
-        { label: 'Markdown (.md)', icon: <FileText size={14} />, onClick: () => void import('@/lib/exportFormats').then((m) => m.exportMarkdown(page.id)) },
-        { label: 'HTML (.html)', icon: <FileCode2 size={14} />, onClick: () => void import('@/lib/exportFormats').then((m) => m.exportHtml(page.id)) },
-        { label: 'PDF (imprimir)', icon: <Printer size={14} />, onClick: () => void import('@/lib/exportFormats').then((m) => m.printPage(page.id)) },
+        {
+          label: 'ANOTADIN (.anotadin.json)',
+          icon: <Download size={14} />,
+          onClick: () => exportPageToFile(page.id),
+        },
+        {
+          label: 'Markdown (.md)',
+          icon: <FileText size={14} />,
+          onClick: () => void import('@/lib/exportFormats').then((m) => m.exportMarkdown(page.id)),
+        },
+        {
+          label: 'HTML (.html)',
+          icon: <FileCode2 size={14} />,
+          onClick: () => void import('@/lib/exportFormats').then((m) => m.exportHtml(page.id)),
+        },
+        {
+          label: 'PDF (imprimir)',
+          icon: <Printer size={14} />,
+          onClick: () => void import('@/lib/exportFormats').then((m) => m.printPage(page.id)),
+        },
       ],
     },
   ];
@@ -250,7 +310,11 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
       <div className="page-icon-row">
         <div className="page-icon-slot">
           {hasIcon ? (
-            <button className="page-icon has-icon" title="Alterar ícone" onClick={() => setPickerOpen((v) => !v)}>
+            <button
+              className="page-icon has-icon"
+              title="Alterar ícone"
+              onClick={() => setPickerOpen((v) => !v)}
+            >
               {page.iconImage ? (
                 <img src={page.iconImage} alt="" className="page-icon-img" />
               ) : (
@@ -304,19 +368,70 @@ const PageHeader = memo(function PageHeader({ page }: { page: Page }) {
         spellCheck={false}
       />
 
+      {page.id === 'p_welcome' && (
+        <div className="note-start">
+          <button
+            className="btn-primary"
+            onClick={() => {
+              useAppStore.getState().createPage();
+              requestAnimationFrame(() => document.querySelector<HTMLElement>('.page-title')?.focus());
+            }}
+          >
+            Criar minha primeira página
+          </button>
+          <details className="note-guide">
+            <summary>Ver guia rápido</summary>
+            <ul>
+              <li className="touch-tip">
+                Toque na lupa para pesquisar. Para mover um bloco, toque no texto e abra o botão + à esquerda.
+              </li>
+              <li className="keyboard-tip">
+                Use Ctrl+P para pesquisar ou arraste um bloco pela alça ao lado do texto.
+              </li>
+              <li>
+                Digite <code>/</code> para escolher um bloco ou <code>[]</code> e um espaço para criar uma
+                tarefa.
+              </li>
+              <li>
+                Selecione uma palavra para formatar o texto ou digite <code>$$x^2$$</code> e saia do parágrafo
+                para ver a fórmula.
+              </li>
+              <li>
+                Abra o menu da página (···) para inserir um PDF ou transformar vários parágrafos em tarefas.
+              </li>
+            </ul>
+          </details>
+        </div>
+      )}
       <TagEditor page={page} />
+      <input
+        className="hidden-file"
+        aria-label="Arquivo PDF"
+        type="file"
+        ref={pdfInput}
+        accept=".pdf,application/pdf"
+        onChange={(e) => {
+          void addPdf(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      {uploadError && <p role="alert">{uploadError}</p>}
+      {batch && <BatchEdit page={page} close={() => setBatch(false)} />}
 
       <div className="page-meta">
-        Criado em {formatDate(page.createdAt)}
-        {page.updatedAt - page.createdAt > 60_000 && ` · Editado em ${formatDate(page.updatedAt)}`}
-        {` · ${wordCount} ${wordCount === 1 ? 'palavra' : 'palavras'}`}
-        {` · ${charCount.toLocaleString('pt-BR')} caracteres`}
-        {wordCount > 0 && ` · ~${readingMinutes(wordCount)} min de leitura`}
+        <span>Criado em {formatDate(page.createdAt)}</span>
+        <details className="note-details">
+          <summary>Detalhes da página</summary>
+          <div>
+            {wordCount.toLocaleString('pt-BR')} {wordCount === 1 ? 'palavra' : 'palavras'}
+            {` · ${charCount.toLocaleString('pt-BR')} caracteres`}
+            {wordCount > 0 && ` · ~${readingMinutes(wordCount)} min de leitura`}
+          </div>
+          {page.updatedAt - page.createdAt > 60_000 && <div>Editado em {formatDate(page.updatedAt)}</div>}
+        </details>
       </div>
 
-      {pageMenu && (
-        <Menu x={pageMenu.x} y={pageMenu.y} items={menuItems} onClose={() => setPageMenu(null)} />
-      )}
+      {pageMenu && <Menu x={pageMenu.x} y={pageMenu.y} items={menuItems} onClose={() => setPageMenu(null)} />}
       {coverPicker && (
         <CoverPicker
           x={coverPicker.x}

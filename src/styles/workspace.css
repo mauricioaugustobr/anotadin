@@ -1,0 +1,369 @@
+.ws {
+  font: 14px/1.5 var(--font-sans);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ws.dialog {
+  background: var(--bg);
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  border-radius: 15px;
+  width: min(520px, 95vw);
+  max-width: 96vw;
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+.ws.dialog.wide {
+  width: min(1200px, 96vw);
+  height: min(850px, 90dvh);
+}
+.ws.dialog::backdrop {
+  background: rgba(19, 25, 39, 0.34);
+  backdrop-filter: blur(3px);
+}
+.ws header,
+.ws .line,
+.ws-flex,
+.ws-tabs,
+.ws-tools,
+.ws form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.ws header,
+.ws .line {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ws header {
+  padding: 12px 20px;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 5;
+}
+.ws h2 {
+  font-size: 19px;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+.ws h3 {
+  font-size: 15px;
+  margin: 22px 0 8px;
+}
+.ws-body {
+  padding: 10px 20px 24px;
+}
+.ws p,
+.ws small {
+  color: var(--text-secondary);
+}
+.ws label,
+.ws .row {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin: 10px 0;
+}
+.ws :is(input, select, textarea),
+.ws button,
+.ws-error button {
+  border: 1px solid var(--border-strong);
+  padding: 7px 10px;
+  border-radius: 7px;
+  font: inherit;
+  max-width: 100%;
+  background: var(--bg);
+  color: inherit;
+  min-height: 35px;
+}
+.ws input,
+.ws textarea,
+.ws label select {
+  width: 100%;
+}
+.ws form input {
+  width: auto;
+  flex: 1;
+  min-width: 120px;
+}
+.ws button,
+.ws-error button {
+  display: inline-flex;
+  justify-content: center;
+  gap: 6px;
+  align-items: center;
+  border-color: transparent;
+  background: transparent;
+  transition: background 0.12s;
+}
+.ws button.row {
+  justify-content: flex-start;
+  border-color: var(--border);
+}
+.ws .soft,
+.ws button[aria-pressed='true'] {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.ws button:hover {
+  background: var(--bg-active);
+}
+.ws button.primary {
+  color: white;
+  background: #235ecb;
+}
+.ws button.primary:hover {
+  background: #174fae;
+}
+.ws button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.ws :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.ws-tools {
+  gap: 2px;
+  margin: 2px 0 14px;
+  color: var(--text-secondary);
+}
+.ws-tools button {
+  padding: 4px 7px;
+  font-size: 13px;
+  min-height: 30px;
+}
+.ws-outline {
+  flex: 1 0 100%;
+  border-left: 2px solid var(--border-strong);
+  padding: 6px;
+  max-width: 100%;
+}
+.ws-outline button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: var(--accent-text);
+}
+.ws-tabs,
+.ws-flex,
+.ws-add {
+  margin: 14px 0;
+}
+.ws-add {
+  background: var(--bg-sidebar);
+  padding: 14px;
+  border-radius: 10px;
+}
+.ws-scroll {
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+.ws table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.ws td,
+.ws th {
+  border: 1px solid var(--border);
+  padding: 4px;
+  min-width: 106px;
+}
+.ws th {
+  font-size: 13px;
+  background: var(--bg-sidebar);
+  padding: 8px;
+  font-weight: 600;
+}
+.ws td:first-child {
+  min-width: 145px;
+  max-width: 230px;
+  position: sticky;
+  left: 0;
+  background: var(--bg);
+}
+.ws td :is(input, select) {
+  border-color: transparent;
+  width: auto;
+}
+.ws td input:not([type='date']) {
+  width: 96px;
+}
+.ws td :is(input, select):hover {
+  border-color: var(--border-strong);
+}
+.ws-links {
+  width: 200px;
+}
+.ws-graph {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 18px;
+}
+.ws-graph > div {
+  display: grid;
+  grid-template-columns: 108px 1fr 36px;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+.ws-graph progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.ws-graph div:nth-child(2) progress {
+  accent-color: #bd7910;
+}
+.ws-graph div:nth-child(3) progress {
+  accent-color: #208769;
+}
+.ws-graph strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ws-board,
+.ws-month {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ws-month {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 930px;
+  gap: 3px;
+  margin: 12px 0;
+}
+.ws-group {
+  background: var(--bg-sidebar);
+  padding: 9px;
+  min-height: 110px;
+  border-radius: 9px;
+}
+.ws-group b {
+  font-weight: 600;
+  font-size: 13px;
+}
+.ws-group article {
+  padding: 6px;
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+  border-radius: 7px;
+  margin-top: 8px;
+  cursor: grab;
+}
+.ws-group article button {
+  display: block;
+  text-align: left;
+  width: 100%;
+}
+.ws-group article :is(input, select) {
+  padding: 4px;
+  font-size: 12px;
+  width: 100%;
+}
+.ws-toast,
+.ws-error {
+  position: fixed;
+  z-index: 500;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg);
+  padding: 10px 14px;
+  box-shadow: var(--shadow-lg);
+  border-radius: 12px;
+  max-width: 94vw;
+}
+.ws-error {
+  border: 1px solid var(--danger);
+  bottom: auto;
+  top: 55px;
+}
+.ws-error button {
+  color: var(--accent-text);
+}
+.ws-locked .block-controls {
+  display: none;
+}
+.ws-locked [contenteditable='false'] {
+  cursor: text;
+  user-select: text;
+}
+.ws-diff {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 8px 0;
+}
+.ws-diff del,
+.ws-diff ins {
+  display: block;
+  padding: 4px;
+  background: var(--danger-soft);
+}
+.ws-diff ins {
+  background: #22a36026;
+}
+.version-info:has(details[open]) {
+  white-space: normal;
+  overflow: visible;
+}
+.version-item:has(details[open]) {
+  height: auto;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.version-info details summary {
+  cursor: pointer;
+  color: var(--accent-text);
+}
+.block-row.note-hit {
+  background: var(--accent-soft);
+  border-radius: 6px;
+  outline: 1px solid var(--accent);
+}
+::highlight(result) {
+  color: #322600;
+  background: #ffdf77;
+}
+@media (max-width: 720px) {
+  .ws-body {
+    padding: 6px 12px 20px;
+  }
+  .ws button,
+  .ws :is(input, select) {
+    min-height: 44px;
+  }
+  .ws-board {
+    grid-template-columns: 1fr;
+  }
+  .ws-tabs {
+    gap: 1px;
+  }
+  .ws-tabs button {
+    padding: 6px;
+  }
+  .ws td:first-child {
+    position: static;
+  }
+  .ws-graph > div {
+    grid-template-columns: 96px 1fr 26px;
+  }
+  .ws-toast,
+  .ws-error {
+    width: 92vw;
+  }
+  .ws select {
+    max-width: 100%;
+  }
+  .ws input,
+  .ws textarea {
+    font-size: 16px;
+  }
+}

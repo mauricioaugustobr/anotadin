@@ -7,7 +7,7 @@ import { norm } from '@/lib/utils';
 import type { BlockType } from '@/types';
 
 export interface SlashCommand {
-  type: BlockType;
+  type: BlockType; toc?:boolean;
   label: string;
   hint?: string;
   icon?: ReactNode;
@@ -35,6 +35,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { type: 'table', label: 'Tabela' },
   { type: 'columns', label: 'Colunas' },
   { type: 'divider', label: 'Divisor' },
+  {type:'paragraph',label:'Sumário',toc:true},
 ];
 
 export function filterSlash(query: string): SlashCommand[] {

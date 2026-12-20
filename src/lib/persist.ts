@@ -170,6 +170,7 @@ export async function saveChanges(snap: AppSnapshot): Promise<void> {
   diffRecord(BLOCKS, prev?.data.blocks, snap.data.blocks, (b) => mapBlock(b, pack), writes);
   diffRecord(VERSIONS, prev?.data.versions, snap.data.versions ?? {}, (l) => mapVersions(l, pack), writes);
 
+  if(prev?.data.extras!==snap.data.extras) writes.push({store:KV,key:'extras',value:snap.data.extras});
   if (!prev || !sameMeta(prev, snap)) {
     const meta: StoredMeta = {
       v: 2,
@@ -207,7 +208,8 @@ export async function loadSaved(): Promise<LoadResult> {
       dbReadAll<PageVersion[]>(VERSIONS),
       dbReadAll<Blob>(ASSETS),
     ]);
-    if (pages.size === 0) return { kind: 'empty' };
+    const extras=await dbGet<PersistedData['extras']>('extras');
+    if (pages.size === 0 && !extras) return { kind: 'empty' };
 
     const assets = new Map<string, string>();
     await Promise.all(
@@ -220,7 +222,7 @@ export async function loadSaved(): Promise<LoadResult> {
       pages: {},
       blocks: {},
       versions: {},
-      rootPageIds: meta.rootPageIds,
+      extras,rootPageIds: meta.rootPageIds,
       currentPageId: meta.currentPageId,
     };
     for (const [id, p] of pages) data.pages[id] = mapPage(p, unpack);

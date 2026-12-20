@@ -4,21 +4,34 @@
 
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
+import { reminder } from '@/lib/dates';
 import { uid } from '@/lib/id';
 import { fromPlainText, normalize, textOf } from '@/lib/richText';
-import { blockSubtree, cloneBlockTree, deleteBlockTree, findBlockParent, makeBlock, removeBlockFromParent } from '@/lib/blocks';
+import {
+  blockSubtree,
+  cloneBlockTree,
+  deleteBlockTree,
+  findBlockParent,
+  makeBlock,
+  removeBlockFromParent,
+} from '@/lib/blocks';
 import type { ImportedPages } from '@/lib/transfer';
 import type { Block, BlockType, Page, PageVersion, PersistedData, RichText } from '@/types';
-import { isCodeLike } from '@/types';
+import { buildPageBundle } from '@/lib/transfer';
+import { emptyExtras, type Extras, isCodeLike } from '@/types';
 import { useUiStore } from './uiStore';
 
 interface Snapshot {
+  versions: Record<string, PageVersion[]>;
+  extras: Extras;
   pages: Record<string, Page>;
   blocks: Record<string, Block>;
   rootPageIds: string[];
 }
 
 interface AppState {
+  extras: Extras;
+  change: (fn: (s: AppState) => void) => void;
   loaded: boolean;
   pages: Record<string, Page>;
   blocks: Record<string, Block>;
@@ -31,7 +44,12 @@ interface AppState {
 
   // Páginas
   setCurrentPage: (id: string) => void;
-  createPage: (opts?: { parentId?: string | null; title?: string; icon?: string | null; open?: boolean }) => string;
+  createPage: (opts?: {
+    parentId?: string | null;
+    title?: string;
+    icon?: string | null;
+    open?: boolean;
+  }) => string;
   deletePage: (id: string) => void;
   updatePage: (id: string, patch: Partial<Page>, kind?: 'content' | 'structural') => void;
   movePage: (id: string, parentId: string | null, index: number) => void;
@@ -78,13 +96,19 @@ let lastContentPush = 0;
 // O immer nunca altera um estado já publicado (e o congela), então guardar
 // as referências basta. Antes cada passo de undo clonava o app inteiro.
 function capture(state: AppState): Snapshot {
-  return { pages: state.pages, blocks: state.blocks, rootPageIds: state.rootPageIds };
+  return {
+    extras: state.extras,
+    versions: state.versions,
+    pages: state.pages,
+    blocks: state.blocks,
+    rootPageIds: state.rootPageIds,
+  };
 }
 
 function pushHistory(state: AppState, kind: 'content' | 'structural'): void {
   const now = Date.now();
   if (kind === 'content' && now - lastContentPush < CONTENT_COOLDOWN) return;
-  lastContentPush = now;
+  lastContentPush = kind === 'content' ? now : 0;
   undoStack.push(capture(state));
   if (undoStack.length > MAX_HISTORY) undoStack.shift();
   redoStack = [];
@@ -107,11 +131,13 @@ export function performRedo(current: AppState): Snapshot | null {
 export function restoreSnapshot(snap: Snapshot): void {
   const cur = useAppStore.getState();
   useAppStore.setState({
+    extras: snap.extras,
+    versions: snap.versions,
     pages: snap.pages,
     blocks: snap.blocks,
     rootPageIds: snap.rootPageIds,
   });
-  if (cur.currentPageId && !snap.pages[cur.currentPageId]) {
+  if (!cur.currentPageId || !snap.pages[cur.currentPageId]) {
     useAppStore.setState({ currentPageId: snap.rootPageIds[0] ?? null });
   }
 }
@@ -125,8 +151,24 @@ function touch(s: { pages: Record<string, Page> }, pageId: string): void {
   if (page) page.updatedAt = Date.now();
 }
 
+function propagate(s: AppState, b: Block) {
+  if (!b.syncId) return;
+  for (const other of Object.values(s.blocks)) {
+    if (other.id === b.id || other.syncId !== b.syncId) continue;
+    other.content = b.content.map((t) => ({ ...t }));
+    other.checked = b.checked;
+    other.type = b.type;
+    other.reminder = b.reminder ? { ...b.reminder } : undefined;
+    touch(s, other.pageId);
+  }
+}
 export const useAppStore = create<AppState>()(
   immer((set, get) => ({
+    extras: emptyExtras(),
+    change: (fn) => {
+      pushHistory(get(), 'structural');
+      set(fn);
+    },
     loaded: false,
     pages: {},
     blocks: {},
@@ -136,10 +178,14 @@ export const useAppStore = create<AppState>()(
 
     hydrate: (data) =>
       set((s) => {
+        s.extras = data.extras ?? emptyExtras();
         s.pages = data.pages;
         s.blocks = data.blocks;
         s.rootPageIds = data.rootPageIds;
-        s.currentPageId = data.currentPageId && data.pages[data.currentPageId] ? data.currentPageId : data.rootPageIds[0] ?? null;
+        s.currentPageId =
+          data.currentPageId && data.pages[data.currentPageId]
+            ? data.currentPageId
+            : (data.rootPageIds[0] ?? null);
         s.versions = data.versions ?? {};
         s.loaded = true;
         // Compatibilidade com dados salvos por versões anteriores.
@@ -189,10 +235,31 @@ export const useAppStore = create<AppState>()(
     },
 
     deletePage: (id) => {
+      const { pages, blocks, versions, rootPageIds } = get();
+      const bundle = buildPageBundle(pages, blocks, id);
+      if (!bundle) return;
+      const ids = Object.keys(bundle.pages);
+      if (
+        !window.confirm(
+          'Mover “' +
+            (pages[id].title || 'Sem título') +
+            '” e ' +
+            (ids.length - 1) +
+            ' subpágina(s) para a lixeira?'
+        )
+      )
+        return;
+      const index = (pages[pages[id].parentId ?? '']?.children ?? rootPageIds).indexOf(id);
       pushHistory(get(), 'structural');
       set((s) => {
         const page = s.pages[id];
         if (!page) return;
+        s.extras.trash.unshift({
+          bundle,
+          index,
+          at: Date.now(),
+          versions: Object.fromEntries(ids.map((key) => [key, versions[key] ?? []])),
+        });
         const toDelete = new Set<string>();
         const collect = (pid: string) => {
           toDelete.add(pid);
@@ -213,7 +280,8 @@ export const useAppStore = create<AppState>()(
           other.children = other.children.filter((pid) => !toDelete.has(pid));
         }
         if (s.currentPageId && toDelete.has(s.currentPageId)) {
-          s.currentPageId = page.parentId && s.pages[page.parentId] ? page.parentId : s.rootPageIds[0] ?? null;
+          s.currentPageId =
+            page.parentId && s.pages[page.parentId] ? page.parentId : (s.rootPageIds[0] ?? null);
         }
       });
     },
@@ -224,6 +292,10 @@ export const useAppStore = create<AppState>()(
         const page = s.pages[id];
         if (!page) return;
         Object.assign(page, patch);
+        if (patch.title !== undefined)
+          for (const b of Object.values(s.blocks))
+            for (const seg of b.content)
+              if (seg.link === '#/page/' + id) seg.text = patch.title || 'Sem título';
         page.updatedAt = Date.now();
       });
     },
@@ -271,7 +343,9 @@ export const useAppStore = create<AppState>()(
       const idMap = new Map<string, string>();
       set((s) => {
         // Clona todas as páginas da subárvore.
-        const queue: Array<{ srcId: string; parentId: string | null }> = [{ srcId: id, parentId: source.parentId }];
+        const queue: Array<{ srcId: string; parentId: string | null }> = [
+          { srcId: id, parentId: source.parentId },
+        ];
         while (queue.length > 0) {
           const { srcId, parentId } = queue.shift()!;
           const src = s.pages[srcId];
@@ -286,6 +360,14 @@ export const useAppStore = create<AppState>()(
             cover: src.cover ? { ...src.cover } : null,
             tags: [...(src.tags ?? [])],
             favorite: false,
+            font: src.font,
+            fullWidth: src.fullWidth,
+            actions: src.actions?.map((action) => ({ ...action })),
+            record: src.record && {
+              ...src.record,
+              fields: { ...src.record.fields },
+              related: [...src.record.related],
+            },
             parentId,
             children: [],
             blockOrder: [],
@@ -447,6 +529,8 @@ export const useAppStore = create<AppState>()(
         const b = s.blocks[id];
         if (!b) return;
         Object.assign(b, patch);
+        if (patch.type && patch.type !== 'paragraph' && patch.type !== 'to_do') b.syncId = undefined;
+        if (patch.type || patch.content || patch.checked !== undefined) propagate(s, b);
         touch(s, b.pageId);
       });
     },
@@ -457,6 +541,8 @@ export const useAppStore = create<AppState>()(
         const b = s.blocks[id];
         if (!b) return;
         b.content = normalize(content);
+        b.reminder = reminder(textOf(b.content), b.reminder);
+        propagate(s, b);
         touch(s, b.pageId);
       });
     },
@@ -541,12 +627,23 @@ export const useAppStore = create<AppState>()(
       if (!b) return false;
       const parent = findBlockParent(state.blocks, state.pages, id);
       if (!parent || parent.index === 0) return false;
-      const siblings = parent.parentId === null
-        ? state.pages[b.pageId]?.blockOrder ?? []
-        : state.blocks[parent.parentId]?.children ?? [];
+      const siblings =
+        parent.parentId === null
+          ? (state.pages[b.pageId]?.blockOrder ?? [])
+          : (state.blocks[parent.parentId]?.children ?? []);
       const prevId = siblings[parent.index - 1];
       const prev = state.blocks[prevId];
-      if (!prev || !(prev.type === 'bulleted_list' || prev.type === 'numbered_list' || prev.type === 'to_do' || prev.type === 'toggle' || prev.type === 'quote' || prev.type === 'callout')) {
+      if (
+        !prev ||
+        !(
+          prev.type === 'bulleted_list' ||
+          prev.type === 'numbered_list' ||
+          prev.type === 'to_do' ||
+          prev.type === 'toggle' ||
+          prev.type === 'quote' ||
+          prev.type === 'callout'
+        )
+      ) {
         return false;
       }
       get().moveBlock(id, prevId, prev.children.length);
@@ -571,6 +668,7 @@ export const useAppStore = create<AppState>()(
         const b = s.blocks[id];
         if (!b) return;
         b.checked = !b.checked;
+        propagate(s, b);
         touch(s, b.pageId);
       });
     },

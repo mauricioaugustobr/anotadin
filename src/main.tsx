@@ -13,7 +13,7 @@ import './styles/menus.css';
 import './styles/features.css';
 
 // Acesso à store para depuração (console do navegador).
-(window as unknown as { __anotadin?: unknown }).__anotadin = {
+if (import.meta.env.DEV) (window as unknown as { __anotadin?: unknown }).__anotadin = {
   store: useAppStore,
   ui: useUiStore,
 };

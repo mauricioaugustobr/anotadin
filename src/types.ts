@@ -57,12 +57,20 @@ export interface TableData {
 }
 
 export interface ImageData {
+  alt?: string;
+  pdf?: string;
+  filename?: string;
   /** Data URL da imagem. */
   src: string;
   caption: string;
 }
 
 export interface Block {
+  tutorialExample?: string;
+  syncId?: string;
+  toc?: boolean;
+  reminder?: { at: number; token: string };
+
   id: string;
   type: BlockType;
   content: RichText;
@@ -98,6 +106,17 @@ export interface PageCover {
 export type PageFont = 'sans' | 'serif' | 'mono';
 
 export interface Page {
+  locked?: boolean;
+  record?: {
+    collection: string;
+    stage: string;
+    priority: string;
+    due: string;
+    fields: Record<string, string>;
+    related: string[];
+  };
+  actions?: { name: string; lines: string }[];
+
   id: string;
   title: string;
   /** Emoji exibido como ícone da página. */
@@ -138,7 +157,23 @@ export interface PageVersion {
 }
 
 /** Estado persistido do aplicativo. */
+export type Bundle = import('./lib/transfer').PageBundle;
+export type Filter = { name: string; stage: string; priority: string; period: string };
+export type Collection = {
+  id: string;
+  name: string;
+  columns: string[];
+  views: Filter[];
+  formulas: { name: string; left: string; op: string; right: string }[];
+};
+export type Extras = {
+  trash: { bundle: Bundle; versions: Record<string, PageVersion[]>; index: number; at: number }[];
+  models: { id: string; bundle: Bundle; repeat: string; last: string }[];
+  collections: Collection[];
+};
+export const emptyExtras = (): Extras => ({ trash: [], models: [], collections: [] });
 export interface PersistedData {
+  extras?: Extras;
   pages: Record<string, Page>;
   blocks: Record<string, Block>;
   rootPageIds: string[];
@@ -206,11 +241,7 @@ export function isHeadingType(type: BlockType): boolean {
 }
 
 export function isToggleHeading(type: BlockType): boolean {
-  return (
-    type === 'toggle_heading_1' ||
-    type === 'toggle_heading_2' ||
-    type === 'toggle_heading_3'
-  );
+  return type === 'toggle_heading_1' || type === 'toggle_heading_2' || type === 'toggle_heading_3';
 }
 
 /** Tons da paleta de cores (texto e destaque). */

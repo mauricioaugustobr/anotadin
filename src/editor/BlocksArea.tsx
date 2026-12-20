@@ -370,7 +370,7 @@ export function BlocksArea({ page }: { page: Page }) {
         className={`blocks${dragId ? ' is-dragging' : ''}`}
         ref={blocksRef}
         onDragOver={onDragOverContainer}
-        onDrop={onDrop}
+        onDrop={page.locked ? e=>e.preventDefault() : onDrop}
         onDragEnd={endDrag}
       >
         {flat.map((entry) => (
@@ -379,7 +379,7 @@ export function BlocksArea({ page }: { page: Page }) {
         {dragId && slot && <div className="drop-indicator" style={{ top: slot.y, left: slot.x }} />}
       </div>
 
-      {showToolbar && toolbar && (
+      {!page.locked && showToolbar && toolbar && (
         <FormatToolbar
           blockId={toolbar.blockId}
           x={toolbar.x}
@@ -392,7 +392,7 @@ export function BlocksArea({ page }: { page: Page }) {
         />
       )}
 
-      {linkPop && (
+      {!page.locked && linkPop && (
         <LinkPopover
           blockId={linkPop.blockId}
           x={linkPop.x}

@@ -3,7 +3,8 @@
 // ---------------------------------------------------------------------------
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpDown, ChevronDown, Filter, Plus, Star, Sun, Upload, X } from 'lucide-react';
+import WorkspaceMenu from './WorkspaceMenu';
+import { ArrowUpDown, LayoutTemplate, Moon, Filter, Plus, Star, Sun, Upload, X } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useUiStore } from '@/store/uiStore';
 import { collectTags, pagesMatchingTag, sortPageIds, tagColor } from '@/lib/tags';
@@ -15,6 +16,8 @@ import { Menu, type MenuItemSpec } from './Menu';
 import { LogoLockup } from './Logo';
 
 export function Sidebar() {
+  const theme = useUiStore((s) => s.theme);
+  const toggleTheme = useUiStore((s) => s.toggleTheme);
   const rootPageIds = useAppStore((s) => s.rootPageIds);
   const pages = useAppStore((s) => s.pages);
   const currentPageId = useAppStore((s) => s.currentPageId);
@@ -36,6 +39,10 @@ export function Sidebar() {
   const [templatesMenu, setTemplatesMenu] = useState<{ x: number; y: number } | null>(null);
   const [sortMenu, setSortMenu] = useState<{ x: number; y: number } | null>(null);
   const [filterMenu, setFilterMenu] = useState<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (window.innerWidth <= 900) useUiStore.getState().setSidebarOpen(false);
+  }, [currentPageId, showToday]);
 
   const moveToRoot = useAppStore((s) => s.movePage);
   const importRef = useRef<HTMLInputElement>(null);
@@ -186,24 +193,28 @@ export function Sidebar() {
         </span>
       </div>
 
-      <div className="new-page-row">
+      <div className="new-page-row note-create">
         <button className="new-page-btn" onClick={handleNewPage}>
           <Plus size={15} strokeWidth={2.5} />
-          <span>Nova página</span>
+          <span>Página em branco</span>
         </button>
-        <button className="new-page-caret" title="Modelos de página" onClick={openTemplates}>
-          <ChevronDown size={14} />
+        <button className="new-page-btn" aria-haspopup="menu" title="Modelos de página" onClick={openTemplates}>
+          <LayoutTemplate size={15} /> Usar modelo
         </button>
       </div>
 
       <button
         className={`today-btn${showToday ? ' is-active' : ''}`}
-        onClick={() => setShowToday(true)}
+        onClick={() => {
+          setShowToday(true);
+          if (window.innerWidth <= 900) useUiStore.getState().setSidebarOpen(false);
+        }}
       >
         <Sun size={15} />
         <span>Hoje</span>
       </button>
 
+      <WorkspaceMenu />
       {favorites.length > 0 && (
         <div className="sidebar-section">
           <div className="sidebar-section-title">
@@ -298,6 +309,10 @@ export function Sidebar() {
         )}
       </div>
 
+      <button className="today-btn mobile-theme" onClick={toggleTheme}>
+        {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+        {theme === 'light' ? 'Tema escuro' : 'Tema claro'}
+      </button>
       <div className="sidebar-foot">
         <span className="sidebar-foot-text">
           {Object.keys(pages).length} páginas · {totalWords.toLocaleString('pt-BR')} palavras

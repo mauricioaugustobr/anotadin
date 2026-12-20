@@ -3,6 +3,30 @@
 // ---------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
+import type { Block } from '@/types';
+function lines(ids: string[], blocks: Record<string, Block>): string[] {
+  return ids.flatMap((id) => {
+    const b = blocks[id];
+    if (!b) return [];
+    return [
+      (b.type === 'to_do' ? (b.checked ? '☑ ' : '☐ ') : '') +
+        b.content.map((s) => s.text).join('') +
+        (b.table?.cells.flat().join(' · ') ?? '') +
+        (b.image?.caption ?? '') +
+        (b.columns?.map((c) => c.text.map((t) => t.text).join('')).join(' | ') ?? ''),
+      ...lines(b.children, blocks),
+    ];
+  });
+}
+function difference(from: string[], to: string[]) {
+  const used = [...to];
+  return from.filter((t) => {
+    const i = used.indexOf(t);
+    if (i === -1) return true;
+    used.splice(i, 1);
+    return false;
+  });
+}
 import { Clock, History, RotateCcw, X } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
 import { formatDateTime } from '@/lib/utils';
@@ -13,7 +37,8 @@ interface VersionHistoryModalProps {
 }
 
 export function VersionHistoryModal({ pageId, onClose }: VersionHistoryModalProps) {
-  const versions = useAppStore((s) => s.versions[pageId] ?? []);
+  const blocks = useAppStore((s) => s.blocks);
+  const versions = useAppStore((s) => s.versions[pageId]) ?? [];
   const page = useAppStore((s) => s.pages[pageId]);
   const restoreVersion = useAppStore((s) => s.restoreVersion);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -33,7 +58,8 @@ export function VersionHistoryModal({ pageId, onClose }: VersionHistoryModalProp
         for (const b of Object.values(v.blocks)) {
           chars += b.content.reduce((acc, s) => acc + s.text.length, 0);
           if (b.table) chars += b.table.cells.flat().join('').length;
-          if (b.columns) chars += b.columns.reduce((acc, c) => acc + c.text.reduce((a, s) => a + s.text.length, 0), 0);
+          if (b.columns)
+            chars += b.columns.reduce((acc, c) => acc + c.text.reduce((a, s) => a + s.text.length, 0), 0);
         }
         return Math.max(1, Math.round(chars / 5));
       }),
@@ -61,8 +87,8 @@ export function VersionHistoryModal({ pageId, onClose }: VersionHistoryModalProp
         <div className="version-list">
           {versions.length === 0 && (
             <div className="version-empty">
-              Nenhuma versão ainda. As versões são criadas automaticamente enquanto você edita
-              (a cada minuto de atividade).
+              Nenhuma versão ainda. As versões são criadas automaticamente enquanto você edita (a cada minuto
+              de atividade).
             </div>
           )}
           {versions.map((v, i) => (
@@ -70,14 +96,35 @@ export function VersionHistoryModal({ pageId, onClose }: VersionHistoryModalProp
               <span className="version-icon">
                 <Clock size={14} />
               </span>
-              <span className="version-info">
+              <div className="version-info">
                 <span className="version-when">
                   {formatDateTime(v.at)} {i === 0 && <span className="version-badge">mais recente</span>}
                 </span>
                 <span className="version-meta">
                   {v.title || 'Sem título'} · ~{sizes[i]} palavras
                 </span>
-              </span>
+                <details>
+                  <summary>Comparar com a atual</summary>
+                  {(() => {
+                    const old = [v.title, ...lines(v.blockOrder, v.blocks)],
+                      now = [page.title, ...lines(page.blockOrder, blocks)];
+                    const removed = difference(now, old),
+                      added = difference(old, now);
+                    return (
+                      <div className="ws-diff">
+                        Ao restaurar
+                        {removed.map((t, i) => (
+                          <del key={i}>− {t}</del>
+                        ))}
+                        {added.map((t, i) => (
+                          <ins key={i}>+ {t}</ins>
+                        ))}
+                        {!removed.length && !added.length && ' não há alteração de texto detectada.'}
+                      </div>
+                    );
+                  })()}
+                </details>
+              </div>
               <button
                 className={`version-restore${confirmId === v.id ? ' is-confirm' : ''}`}
                 onClick={() => {

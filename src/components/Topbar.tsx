@@ -2,6 +2,7 @@
 // Barra superior: navegação (breadcrumb), busca, tema e nova página
 // ---------------------------------------------------------------------------
 
+import '@/styles/reading.css';
 import { memo } from 'react';
 import {
   CalendarDays,
@@ -46,12 +47,13 @@ export const Topbar = memo(function Topbar() {
       <div className="topbar-left">
         <button
           className="icon-btn"
+          aria-expanded={sidebarOpen}
           title={sidebarOpen ? 'Recolher barra lateral' : 'Expandir barra lateral'}
           onClick={() => setSidebarOpen(!sidebarOpen)}
         >
           <PanelLeft size={17} />
         </button>
-        <nav className="breadcrumb">
+        <nav className="breadcrumb" aria-label="Caminho da página">
           {showToday ? (
             <button className="crumb is-current">
               <CalendarDays size={14} />
@@ -63,7 +65,7 @@ export const Topbar = memo(function Topbar() {
                 {i > 0 && <ChevronRight size={13} className="crumb-sep" />}
                 <button
                   className={`crumb${i === chain.length - 1 ? ' is-current' : ''}`}
-                  onClick={() => setCurrentPage(p.id)}
+                  title={p.title} onClick={() => setCurrentPage(p.id)}
                 >
                   {p.iconImage ? (
                     <img src={p.iconImage} alt="" className="crumb-img" />
@@ -91,7 +93,7 @@ export const Topbar = memo(function Topbar() {
             <Star size={17} fill={currentPage.favorite ? 'currentColor' : 'none'} />
           </button>
         )}
-        <button className="search-btn" onClick={() => setSearchOpen(true)}>
+        <button className="search-btn" aria-label="Pesquisar" aria-haspopup="dialog" onClick={() => setSearchOpen(true)}>
           <Search size={15} />
           <span className="search-label">Pesquisar…</span>
           <kbd className="kbd">Ctrl P</kbd>
@@ -99,7 +101,7 @@ export const Topbar = memo(function Topbar() {
         <button className="icon-btn" title="Alternar tema (Ctrl+Shift+L)" onClick={toggleTheme}>
           {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
         </button>
-        <button className="btn-primary" onClick={() => createPage({ parentId: null })}>
+        <button className="btn-primary" aria-label="Nova página" title="Nova página" onClick={() => createPage({ parentId: null })}>
           <Plus size={15} strokeWidth={2.5} />
           <span>Nova página</span>
         </button>

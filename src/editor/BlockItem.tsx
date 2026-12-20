@@ -2,6 +2,9 @@
 // BlockItem — renderização e comportamento de um bloco individual
 // ---------------------------------------------------------------------------
 
+import { Outline } from '@/components/NoteTools';
+import { Dialog } from '@/components/WorkspaceMenu';
+import { blockUrl } from '@/lib/jump';
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight, Copy, GripVertical, ImagePlus, Plus } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
@@ -106,19 +109,15 @@ function patchForType(type: BlockType, block: Block): Partial<Block> {
   return patch;
 }
 
-export const BlockItem = memo(function BlockItem({
-  entry,
-  block,
-}: {
-  entry: FlatEntry;
-  block: Block;
-}) {
+export const BlockItem = memo(function BlockItem({ entry, block }: { entry: FlatEntry; block: Block }) {
   const ctx = useEditorCtx();
   const edRef = useRef<EditableApi | null>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageFileRef = useRef<HTMLInputElement>(null);
   const lastCaretRef = useRef<Caret>({ idx: 0, offset: 0 });
+  const [pick, setPick] = useState('');
+  const [filter, setFilter] = useState('');
   const [slash, setSlash] = useState<SlashState | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [selected, setSelected] = useState(false);
@@ -139,7 +138,6 @@ export const BlockItem = memo(function BlockItem({
       alive = false;
     };
   }, [block.type]);
-
 
   // Estado "ao vivo" do bloco — sempre mais recente que as props durante
   // sequências rápidas de eventos (input seguido de keydown no mesmo ciclo).
@@ -227,7 +225,10 @@ export const BlockItem = memo(function BlockItem({
   useEffect(() => {
     if (!calloutOpen) return;
     const onDown = (e: MouseEvent) => {
-      if (rowRef.current && !rowRef.current.querySelector('.callout-picker-wrap')?.contains(e.target as Node)) {
+      if (
+        rowRef.current &&
+        !rowRef.current.querySelector('.callout-picker-wrap')?.contains(e.target as Node)
+      ) {
         setCalloutOpen(false);
       }
     };
@@ -242,6 +243,10 @@ export const BlockItem = memo(function BlockItem({
     (value: typeof block.content, caret: Caret) => {
       lastCaretRef.current = caret;
       const first = value[0]?.text ?? '';
+      if (value[caret.idx]?.text.slice(0, caret.offset).endsWith('[[')) {
+        setPick('Citar página');
+        setFilter('');
+      }
 
       // Menu de comandos.
       if (first.startsWith('/') && caret.idx === 0) {
@@ -315,6 +320,14 @@ export const BlockItem = memo(function BlockItem({
       useAppStore.getState().setBlockContent(block.id, stripped);
       setSlash(null);
 
+      if (cmd.toc) {
+        useAppStore.getState().updateBlock(block.id, { toc: true, type: 'paragraph' }, 'structural');
+        const next = useAppStore
+          .getState()
+          .createBlock(pageId, entry.parentId, entry.indexInParent + 1, 'paragraph');
+        ctx.focusBlock(next, 'start');
+        return;
+      }
       if (cmd.type === 'divider') {
         useAppStore.getState().updateBlock(block.id, { type: 'divider' }, 'structural');
         const newId = useAppStore
@@ -419,8 +432,7 @@ export const BlockItem = memo(function BlockItem({
         return;
       }
 
-      const newType: BlockType =
-        headingLike || cur.type === 'callout' ? 'paragraph' : cur.type;
+      const newType: BlockType = headingLike || cur.type === 'callout' ? 'paragraph' : cur.type;
       const newId = useAppStore
         .getState()
         .createBlock(pageId, entry.parentId, entry.indexInParent + 1, newType, right);
@@ -503,8 +515,7 @@ export const BlockItem = memo(function BlockItem({
 
       if (!caret) return;
       const sel = edRef.current?.getSelection();
-      const collapsed =
-        !sel || (sel.anchor.idx === sel.focus.idx && sel.anchor.offset === sel.focus.offset);
+      const collapsed = !sel || (sel.anchor.idx === sel.focus.idx && sel.anchor.offset === sel.focus.offset);
 
       if (e.key === 'Enter' && !mod && !e.shiftKey) {
         e.preventDefault();
@@ -642,6 +653,46 @@ export const BlockItem = memo(function BlockItem({
   const menuItems = useMemo<MenuItemSpec[]>(() => {
     const items: MenuItemSpec[] = [
       {
+        label: 'Copiar link do bloco',
+        onClick: async () => {
+          const u = blockUrl(pageId, block.id);
+          try {
+            await navigator.clipboard.writeText(u);
+          } catch {
+            window.prompt('Copie o link', u);
+          }
+        },
+      },
+      {
+        label: 'Mover para cima',
+        disabled: !entry.indexInParent,
+        onClick: () => useAppStore.getState().moveBlock(block.id, entry.parentId, entry.indexInParent - 1),
+      },
+      {
+        label: 'Mover para baixo',
+        disabled: entry.isLastInParent,
+        onClick: () => useAppStore.getState().moveBlock(block.id, entry.parentId, entry.indexInParent + 2),
+      },
+      ...(block.toc
+        ? [
+            {
+              label: 'Voltar a texto',
+              onClick: () => useAppStore.getState().updateBlock(block.id, { toc: false }),
+            },
+          ]
+        : []),
+      ...(!block.toc && ['paragraph', 'to_do'].includes(block.type)
+        ? [
+            {
+              label: 'Sincronizar com outra nota',
+              onClick: () => {
+                setFilter('');
+                setPick('Sincronizar bloco');
+              },
+            },
+          ]
+        : []),
+      {
         label: 'Duplicar',
         icon: <CopyIcon />,
         onClick: duplicateBlock,
@@ -715,11 +766,7 @@ export const BlockItem = memo(function BlockItem({
           const cols = cur.columns ?? [];
           useAppStore
             .getState()
-            .updateBlock(
-              block.id,
-              { columns: [...cols, { id: uid(), text: emptyText() }] },
-              'structural'
-            );
+            .updateBlock(block.id, { columns: [...cols, { id: uid(), text: emptyText() }] }, 'structural');
           setMenu(null);
         },
       });
@@ -734,7 +781,7 @@ export const BlockItem = memo(function BlockItem({
 
     return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [block.id, block.type, tableCell, entry]);
+  }, [block.id, block.type, block.toc, pageId, tableCell, entry]);
 
   // -------------------------------------------------------------------------
   // Bloco de código
@@ -766,6 +813,7 @@ export const BlockItem = memo(function BlockItem({
     return (
       <div
         ref={rowRef}
+        data-note-block={block.id}
         className={`block-row block-divider-row${selected ? ' is-selected' : ''}`}
         style={{ marginLeft: entry.depth * 24 }}
         onClick={() => setSelected(true)}
@@ -802,13 +850,14 @@ export const BlockItem = memo(function BlockItem({
   const isTextual = !isCode && !isImage && !isTable && !isColumns && !isEmbed;
   const isToggle = block.type === 'toggle' || isToggleHeading(block.type);
   const isEmpty = isEmptyContent(block.content);
-  const headingLevel = block.type === 'heading_1' || block.type === 'toggle_heading_1'
-    ? 'h1'
-    : block.type === 'heading_2' || block.type === 'toggle_heading_2'
-      ? 'h2'
-      : block.type === 'heading_3' || block.type === 'toggle_heading_3'
-        ? 'h3'
-        : '';
+  const headingLevel =
+    block.type === 'heading_1' || block.type === 'toggle_heading_1'
+      ? 'h1'
+      : block.type === 'heading_2' || block.type === 'toggle_heading_2'
+        ? 'h2'
+        : block.type === 'heading_3' || block.type === 'toggle_heading_3'
+          ? 'h3'
+          : '';
   const rowClass = [
     'block-row',
     `block-${block.type.replace(/_/g, '-')}`,
@@ -824,6 +873,7 @@ export const BlockItem = memo(function BlockItem({
   return (
     <div
       ref={rowRef}
+      data-note-block={block.id}
       className={rowClass}
       style={{ marginLeft: entry.depth * 24 }}
       onDragOver={(e) => ctx.onDragOverRow(e, entry)}
@@ -848,7 +898,94 @@ export const BlockItem = memo(function BlockItem({
         </button>
       </div>
 
-      <div className="block-inner">
+      <div
+        className="block-inner"
+        onPasteCapture={(e) => {
+          const text = e.clipboardData.getData('text/plain').trim();
+          const base = location.href.split('#')[0];
+          if (!text.startsWith(base + '#/page/') || !isTextual) return;
+          const hash = text.slice(base.length);
+          const m = hash.match(/^#\/page\/([\w-]+)\/block\/([\w-]+)$/);
+          if (!m) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const target = useAppStore.getState().blocks[m[2]];
+          const caret = edRef.current?.getCaret?.() ?? lastCaretRef.current;
+          const { left, right } = splitContent(live().content, caret);
+          useAppStore
+            .getState()
+            .setBlockContent(block.id, [
+              ...left,
+              { text: target ? textOf(target.content).slice(0, 70) || 'Trecho' : 'Trecho', link: hash },
+              { text: ' ' },
+              ...right,
+            ]);
+        }}
+      >
+        {block.syncId && (
+          <button
+            title="Desvincular bloco"
+            onClick={() => useAppStore.getState().updateBlock(block.id, { syncId: undefined })}
+          >
+            ↻
+          </button>
+        )}
+        {pick && (
+          <Dialog title={pick} close={() => setPick('')}>
+            <input
+              autoFocus
+              placeholder="Buscar nota"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            {Object.values(useAppStore.getState().pages)
+              .filter(
+                (p) =>
+                  p.id !== pageId &&
+                  p.title.toLowerCase().includes(filter.toLowerCase()) &&
+                  (pick === 'Citar página' || !p.locked)
+              )
+              .map((p) => (
+                <button
+                  className="row"
+                  key={p.id}
+                  onClick={() => {
+                    const s = useAppStore.getState();
+                    if (pick === 'Citar página') {
+                      const caret = lastCaretRef.current;
+                      const { left, right } = splitContent(live().content, caret);
+                      const last = left.at(-1);
+                      if (last?.text.endsWith('[[')) last.text = last.text.slice(0, -2);
+                      const label = p.title || 'Sem título';
+                      s.setBlockContent(block.id, [
+                        ...left,
+                        { text: label, link: '#/page/' + p.id },
+                        { text: ' ' },
+                        ...right,
+                      ]);
+                      const next = safeCaret();
+                      function safeCaret() {
+                        return absoluteToCaret(live().content, textOf(left).length + label.length + 1);
+                      }
+                      requestAnimationFrame(() => ctx.focusBlock(block.id, 'at', next));
+                    } else {
+                      const syncId = block.syncId || uid(),
+                        id = uid();
+                      s.change((d) => {
+                        d.blocks[block.id].syncId = syncId;
+                        d.blocks[id] = { ...block, id, syncId, pageId: p.id, children: [] };
+                        d.pages[p.id].blockOrder.push(id);
+                        d.pages[p.id].updatedAt = Date.now();
+                      });
+                    }
+                    setPick('');
+                  }}
+                >
+                  {p.title || 'Sem título'}
+                </button>
+              ))}
+          </Dialog>
+        )}
         {block.type === 'to_do' && (
           <button
             className={`checkbox${isChecked ? ' is-checked' : ''}`}
@@ -900,7 +1037,11 @@ export const BlockItem = memo(function BlockItem({
                   const pool = ['💡', '🔥', '⭐', '📌', '⚠️', '✅', '🎯', '🚀', '🧠', '❤️'];
                   useAppStore
                     .getState()
-                    .updateBlock(block.id, { calloutIcon: pool[Math.floor(Math.random() * pool.length)] }, 'structural');
+                    .updateBlock(
+                      block.id,
+                      { calloutIcon: pool[Math.floor(Math.random() * pool.length)] },
+                      'structural'
+                    );
                   setCalloutOpen(false);
                 }}
               />
@@ -911,38 +1052,38 @@ export const BlockItem = memo(function BlockItem({
         {isCode ? (
           <div className={`code-wrap code-kind-${block.type}`}>
             {block.type === 'code' ? (
-            <>
-            <button
-              className="code-copy"
-              title="Copiar código"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.stopPropagation();
-                void navigator.clipboard?.writeText(textOf(live().content));
-                const el = e.currentTarget;
-                el.classList.add('is-done');
-                setTimeout(() => el.classList.remove('is-done'), 1200);
-              }}
-            >
-              <Copy size={12} /> <span>Copiar</span>
-            </button>
-            <select
-              className="code-lang"
-              value={block.language ?? 'texto simples'}
-              title="Linguagem"
-              onChange={(e) =>
-                useAppStore.getState().updateBlock(block.id, { language: e.target.value })
-              }
-            >
-              {CODE_LANGUAGES.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            </>
+              <>
+                <button
+                  className="code-copy"
+                  title="Copiar código"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void navigator.clipboard?.writeText(textOf(live().content));
+                    const el = e.currentTarget;
+                    el.classList.add('is-done');
+                    setTimeout(() => el.classList.remove('is-done'), 1200);
+                  }}
+                >
+                  <Copy size={12} /> <span>Copiar</span>
+                </button>
+                <select
+                  className="code-lang"
+                  value={block.language ?? 'texto simples'}
+                  title="Linguagem"
+                  onChange={(e) => useAppStore.getState().updateBlock(block.id, { language: e.target.value })}
+                >
+                  {CODE_LANGUAGES.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </>
             ) : (
-              <span className="code-lang code-kind-label">{block.type === 'equation' ? 'LaTeX' : 'Mermaid'}</span>
+              <span className="code-lang code-kind-label">
+                {block.type === 'equation' ? 'LaTeX' : 'Mermaid'}
+              </span>
             )}
             {block.type === 'code' && (
               <pre
@@ -1032,6 +1173,8 @@ export const BlockItem = memo(function BlockItem({
             )}
             {block.type === 'mermaid' && <MermaidPreview source={textOf(block.content)} />}
           </div>
+        ) : block.toc ? (
+          <Outline pageId={pageId} />
         ) : isEmbed ? (
           <EmbedBlock block={block} />
         ) : isImage ? (
@@ -1045,19 +1188,15 @@ export const BlockItem = memo(function BlockItem({
             ref={edCallback}
             blockId={block.id}
             value={block.content}
-            className={[
-              'block-editable',
-              isEmpty ? 'is-empty' : '',
-              headingLevel,
-            ]
-              .filter(Boolean)
-              .join(' ')}
+            className={['block-editable', isEmpty ? 'is-empty' : '', headingLevel].filter(Boolean).join(' ')}
             placeholder={PLACEHOLDERS[block.type]}
             onInput={handleInput}
             onKeyDown={handleKeyDown}
             onPasteMultiline={handlePasteMultiline}
             onPasteFiles={handlePasteFiles}
-            onLinkClick={(url, x, y) => ctx.openLinkPopover(block.id, x, y, url)}
+            onLinkClick={(url, x, y) => {
+              if (!url.startsWith('#/page/')) ctx.openLinkPopover(block.id, x, y, url);
+            }}
             onLinkShortcut={() => {
               const rect = edRef.current?.getCaretRect();
               if (rect) ctx.openLinkPopover(block.id, rect.left, rect.bottom + 8, null);
@@ -1108,7 +1247,16 @@ export const BlockItem = memo(function BlockItem({
 // Ícones do menu de bloco.
 function CopyIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
       <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
     </svg>
@@ -1116,7 +1264,16 @@ function CopyIcon() {
 }
 function TransformIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" />
       <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" />
     </svg>
@@ -1124,7 +1281,16 @@ function TransformIcon() {
 }
 function TrashIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M3 6h18" />
       <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
       <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
@@ -1135,7 +1301,16 @@ function TrashIcon() {
 }
 function RowIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <rect width="18" height="18" x="3" y="3" rx="2" />
       <path d="M3 12h18" />
     </svg>
@@ -1143,7 +1318,16 @@ function RowIcon() {
 }
 function ColIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <rect width="18" height="18" x="3" y="3" rx="2" />
       <path d="M12 3v18" />
     </svg>

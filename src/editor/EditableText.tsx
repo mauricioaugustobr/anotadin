@@ -3,7 +3,7 @@
 // formatação inline, atalhos de teclado e colagem controlada.
 // ---------------------------------------------------------------------------
 
-import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import {
   applyFormat,
   caretFromDom,
@@ -19,6 +19,8 @@ import {
   type SelectionRange,
 } from '@/lib/richText';
 import type { RichSegment, RichText } from '@/types';
+
+const InlineEquation = lazy(() => import('./InlineEquation'));
 
 /** Caret no fim do conteúdo — usado apenas quando a posição é desconhecida. */
 function endCaretOf(content: RichText): Caret {
@@ -55,10 +57,7 @@ interface EditableTextProps {
   spellCheck?: boolean;
 }
 
-export const EditableText = forwardRef<EditableApi, EditableTextProps>(function EditableText(
-  props,
-  ref
-) {
+export const EditableText = forwardRef<EditableApi, EditableTextProps>(function EditableText(props, ref) {
   const {
     blockId,
     value,
@@ -75,6 +74,7 @@ export const EditableText = forwardRef<EditableApi, EditableTextProps>(function 
   } = props;
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const segmentNodes = useRef<Array<HTMLSpanElement | null>>([]);
   const pendingCaretRef = useRef<Caret | null>(null);
   const composingRef = useRef(false);
 
@@ -205,8 +205,7 @@ export const EditableText = forwardRef<EditableApi, EditableTextProps>(function 
     // gerencia; o conteúdo já foi absorvido pelo modelo na serialização.
     for (const child of Array.from(root.childNodes)) {
       const isSpan =
-        child.nodeType === Node.ELEMENT_NODE &&
-        (child as HTMLElement).getAttribute('data-idx') !== null;
+        child.nodeType === Node.ELEMENT_NODE && (child as HTMLElement).getAttribute('data-idx') !== null;
       if (!isSpan) child.remove();
     }
     const pending = pendingCaretRef.current;
@@ -223,6 +222,11 @@ export const EditableText = forwardRef<EditableApi, EditableTextProps>(function 
     // Se o caret não puder ser determinado, NÃO o repõe (nunca cair no
     // início do bloco — isso invertia a digitação em teclados móveis).
     const caret = getCaret(root);
+    // Ao substituir a seleção inteira, o navegador pode soltar os spans
+    // que o React ainda usa. Reencaixe-os antes de aplicar o conteúdo lido.
+    segmentNodes.current.forEach((span, i) => {
+      if (span && span.parentNode !== root) root.insertBefore(span, root.children[i] ?? null);
+    });
     commit(next, caret);
   };
 
@@ -256,7 +260,13 @@ export const EditableText = forwardRef<EditableApi, EditableTextProps>(function 
       if (k === 'b' || k === 'i' || k === 'u' || k === 'e') {
         e.preventDefault();
         const patch: Partial<RichSegment> =
-          k === 'b' ? { bold: true } : k === 'i' ? { italic: true } : k === 'u' ? { underline: true } : { code: true };
+          k === 'b'
+            ? { bold: true }
+            : k === 'i'
+              ? { italic: true }
+              : k === 'u'
+                ? { underline: true }
+                : { code: true };
         applyFormatLocal(patch);
         return;
       }
@@ -306,45 +316,95 @@ export const EditableText = forwardRef<EditableApi, EditableTextProps>(function 
   };
 
   const segs = value.length > 0 ? value : [{ text: '' }];
+  // A prévia fica fora do contentEditable: o KaTeX nunca entra no texto salvo.
+  const preview =
+    blockId !== 'page-title' &&
+    segs.some((seg) => !seg.code && !seg.link && /\$\$[^$\n]+\$\$/.test(seg.text));
 
   return (
-    <div
-      ref={rootRef}
-      className={`editable${className ? ` ${className}` : ''}`}
-      contentEditable
-      suppressContentEditableWarning
-      spellCheck={spellCheck ?? true}
-      data-editable="true"
-      data-block-id={blockId}
-      data-placeholder={placeholder ?? ''}
-      onInput={handleInput}
-      onKeyDown={handleKeyDown}
-      onPaste={handlePaste}
-      onMouseDown={handleMouseDown}
-      onCompositionStart={() => {
-        composingRef.current = true;
-      }}
-      onCompositionEnd={() => {
-        composingRef.current = false;
-        syncFromDom();
-      }}
-      onFocus={() => onFocusChangedRef.current?.(true)}
-      onBlur={() => {
-        pendingCaretRef.current = null;
-        onFocusChangedRef.current?.(false);
-      }}
-    >
-      {segs.map((seg, i) => (
-        <span key={i} data-idx={i} className={segmentClass(seg)}>
-          {seg.link ? (
-            <a href={seg.link} rel="noreferrer">
-              {seg.text || '\u200B'}
-            </a>
-          ) : (
-            seg.text || '\u200B'
-          )}
-        </span>
-      ))}
-    </div>
+    <>
+      <div
+        ref={rootRef}
+        data-has-math={preview || undefined}
+        className={`editable${className ? ` ${className}` : ''}`}
+        contentEditable
+        suppressContentEditableWarning
+        spellCheck={spellCheck ?? true}
+        data-editable="true"
+        data-block-id={blockId}
+        data-placeholder={placeholder ?? ''}
+        onInput={handleInput}
+        onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
+        onMouseDown={handleMouseDown}
+        onCompositionStart={() => {
+          composingRef.current = true;
+        }}
+        onCompositionEnd={() => {
+          composingRef.current = false;
+          syncFromDom();
+        }}
+        onFocus={() => onFocusChangedRef.current?.(true)}
+        onBlur={() => {
+          pendingCaretRef.current = null;
+          onFocusChangedRef.current?.(false);
+        }}
+      >
+        {segs.map((seg, i) => (
+          <span
+            key={i}
+            ref={(node) => {
+              segmentNodes.current[i] = node;
+            }}
+            data-idx={i}
+            className={segmentClass(seg)}
+          >
+            {seg.link ? (
+              <a href={seg.link} rel="noreferrer">
+                {seg.text || '\u200B'}
+              </a>
+            ) : (
+              seg.text || '\u200B'
+            )}
+          </span>
+        ))}
+      </div>
+      {preview && (
+        <div
+          className={'editable equation-line ' + (className || '')}
+          onMouseDown={handleMouseDown}
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest('a')) return;
+            const root = rootRef.current;
+            if (root) {
+              root.focus();
+              setCaretAtEnd(root);
+            }
+          }}
+        >
+          {segs.map((seg, i) => (
+            <span key={i} className={segmentClass(seg)}>
+              {seg.link ? (
+                <a href={seg.link} rel="noreferrer">
+                  {seg.text}
+                </a>
+              ) : seg.code ? (
+                seg.text
+              ) : (
+                seg.text.split(/\$\$([^$\n]+)\$\$/g).map((part, j) =>
+                  j % 2 ? (
+                    <Suspense key={j} fallback={part}>
+                      <InlineEquation tex={part} />
+                    </Suspense>
+                  ) : (
+                    part
+                  )
+                )
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+    </>
   );
 });

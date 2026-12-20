@@ -2,6 +2,9 @@
 // Página "Hoje": recentes, tarefas pendentes e favoritos
 // ---------------------------------------------------------------------------
 
+import { jump } from '@/lib/jump';
+import { Agenda } from './Reminders';
+import { Charts } from './Collections';
 import { useMemo } from 'react';
 import { ArrowRight, CalendarDays, Check, ListTodo, Star } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
@@ -42,7 +45,16 @@ export function TodayPage() {
   const tasks = useMemo(() => {
     const out: TaskRef[] = [];
     const walk = (page: Page, b: Block) => {
-      if (b.type === 'to_do' && !b.checked) out.push({ page, block: b });
+      const sample =
+        b.tutorialExample === textOf(b.content) ||
+        (['p_welcome', 'p_sub', 'p_guide'].includes(page.id) &&
+          [
+            'Explorar os blocos desta página',
+            'Criar minha primeira página',
+            'Clicar no checkbox para marcar ✓',
+            'Arrastar esta página para a raiz',
+          ].includes(textOf(b.content)));
+      if (!sample && b.type === 'to_do' && !b.checked) out.push({ page, block: b });
       b.children.forEach((cid) => {
         const child = blocks[cid];
         if (child) walk(page, child);
@@ -58,7 +70,10 @@ export function TodayPage() {
   }, [pages, blocks]);
 
   const favorites = useMemo(
-    () => Object.values(pages).filter((p) => p.favorite).sort((a, b) => b.updatedAt - a.updatedAt),
+    () =>
+      Object.values(pages)
+        .filter((p) => p.favorite)
+        .sort((a, b) => b.updatedAt - a.updatedAt),
     [pages]
   );
 
@@ -75,6 +90,8 @@ export function TodayPage() {
           <p className="today-sub">Um panorama rápido do que você tem no ANOTADIN.</p>
         </header>
 
+        <Agenda />
+        <Charts />
         <div className="today-grid">
           <section className="today-card">
             <h2 className="today-card-title">
@@ -84,7 +101,7 @@ export function TodayPage() {
               {recent.map((p) => (
                 <button key={p.id} className="today-item" onClick={() => open(p.id)}>
                   <span className="today-item-icon">
-                    {p.iconImage ? <img src={p.iconImage} alt="" /> : p.icon ?? '📄'}
+                    {p.iconImage ? <img src={p.iconImage} alt="" /> : (p.icon ?? '📄')}
                   </span>
                   <span className="today-item-body">
                     <span className="today-item-title">{p.title || 'Sem título'}</span>
@@ -105,14 +122,21 @@ export function TodayPage() {
                 <div key={block.id} className="today-task">
                   <button
                     className="checkbox today-check"
+                    disabled={page.locked}
                     title="Concluir tarefa"
                     onClick={() => toggleChecked(block.id)}
                   >
                     <Check size={12} strokeWidth={3} className="today-check-mark" />
                   </button>
-                  <span className="today-task-text">{textOf(block.content) || 'Tarefa'}</span>
+                  <button
+                    className="today-task-text"
+                    style={{ textAlign: 'left' }}
+                    onClick={() => jump(page.id, block.id)}
+                  >
+                    {textOf(block.content) || 'Tarefa'}
+                  </button>
                   <button className="today-task-page" onClick={() => open(page.id)} title="Abrir página">
-                    {page.iconImage ? <img src={page.iconImage} alt="" /> : page.icon ?? '📄'}
+                    {page.iconImage ? <img src={page.iconImage} alt="" /> : (page.icon ?? '📄')}
                   </button>
                 </div>
               ))}
@@ -128,15 +152,13 @@ export function TodayPage() {
               {favorites.map((p) => (
                 <button key={p.id} className="today-fav" onClick={() => open(p.id)}>
                   <span className="today-item-icon">
-                    {p.iconImage ? <img src={p.iconImage} alt="" /> : p.icon ?? '📄'}
+                    {p.iconImage ? <img src={p.iconImage} alt="" /> : (p.icon ?? '📄')}
                   </span>
                   <span className="today-item-title">{p.title || 'Sem título'}</span>
                 </button>
               ))}
               {favorites.length === 0 && (
-                <div className="today-empty">
-                  Marque páginas com ⭐ no menu da página para vê-las aqui.
-                </div>
+                <div className="today-empty">Marque páginas com ⭐ no menu da página para vê-las aqui.</div>
               )}
             </div>
           </section>

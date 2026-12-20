@@ -1,0 +1,527 @@
+/* Camada de leitura. Usa os mesmos temas e controles do editor. */
+:root:not([data-theme='dark']) .app {
+  --text-secondary: #5f5e59;
+  --text-muted: #6d6c67;
+  --text-faint: #6d6c67;
+}
+[data-theme='dark'] .app {
+  --text-secondary: #d5d4d1;
+  --text-muted: #bbb9b4;
+  --text-faint: #aaa9a5;
+}
+.app :is(button, summary, a, select, input):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+}
+.app .topbar-left {
+  flex: 1;
+}
+.app .topbar-right,
+.app .topbar .icon-btn {
+  flex-shrink: 0;
+}
+.app .crumb {
+  min-width: 0;
+  max-width: 100%;
+}
+.app .crumb-wrap:not(:last-child) {
+  max-width: 160px;
+}
+.app .crumb-wrap:last-child {
+  flex: 1 1 auto;
+}
+.app .page:not(.is-full-width) .page-content {
+  max-width: 872px;
+}
+.app .page-title {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.app .page-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.note-details summary,
+.note-guide summary,
+.alt-editor summary {
+  cursor: pointer;
+  color: var(--accent-text);
+}
+.note-details[open] {
+  flex-basis: 100%;
+}
+.note-guide {
+  margin: 10px 0;
+  font-size: 14px;
+}
+.note-guide ul {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+.note-guide li {
+  margin-bottom: 6px;
+}
+.note-start {
+  margin-top: 16px;
+}
+.app .note-start .btn-primary {
+  min-height: 40px;
+}
+.app .note-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.app .sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.app .sidebar > * {
+  flex-shrink: 0;
+}
+.app .page-tree {
+  flex: 1 0 auto;
+  overflow: visible;
+}
+.app .sidebar .mobile-theme,
+.note-guide .touch-tip {
+  display: none;
+}
+.app .tree-item:focus-within .tree-actions {
+  opacity: 1;
+}
+.note-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+dialog.note-search {
+  border: none;
+  margin: 0;
+  padding: min(12dvh, 96px) 0 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  color: var(--text);
+}
+dialog.note-search:not([open]) {
+  display: none;
+}
+.note-search::backdrop {
+  background: transparent;
+}
+.note-search .search-input {
+  min-width: 0;
+  font-size: 16px;
+}
+.note-search .search-input-row {
+  padding: 5px 8px 5px 16px;
+}
+.note-search .search-close {
+  width: 44px;
+  height: 44px;
+}
+.note-search .search-result {
+  min-height: 48px;
+  text-align: left;
+}
+.note-search .search-result.is-active {
+  background: var(--accent-soft);
+}
+.search-path {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-search .search-empty {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .app .sidebar:not(.is-open) {
+    visibility: hidden;
+  }
+  .app .sidebar .mobile-theme {
+    display: flex;
+  }
+  .app .topbar {
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .app .topbar-left {
+    gap: 0;
+  }
+  .app .topbar-right {
+    gap: 2px;
+  }
+  .app .topbar .topbar-right > .icon-btn,
+  .app .topbar .save-indicator,
+  .app .topbar .btn-primary span,
+  .app .crumb-wrap:not(:last-child),
+  .app .crumb-sep,
+  .app .block-controls .block-grip {
+    display: none;
+  }
+  .app .topbar :is(.icon-btn, .search-btn, .btn-primary) {
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+  .app .topbar .btn-primary {
+    background: var(--accent-text);
+    color: var(--bg);
+    border: 3px solid var(--bg);
+    border-radius: 11px;
+  }
+  .app .topbar svg {
+    width: 19px;
+    height: 19px;
+  }
+  .app .page-content {
+    padding: 18px 18px 0 36px;
+  }
+  .app .block-controls {
+    left: -36px;
+    top: 0;
+  }
+  .app .block-controls .block-plus {
+    width: 40px;
+    height: 34px;
+  }
+  .app .sidebar.is-open {
+    width: min(344px, 92vw);
+  }
+  .note-search.modal-backdrop {
+    padding-top: max(env(safe-area-inset-top), 8px);
+  }
+  .note-search .search-modal {
+    max-height: calc(100dvh - 32px);
+    max-width: calc(100% - 16px);
+  }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .app .tree-actions,
+  .app .image-replace,
+  .app .page-cover-add,
+  .app .page-icon.is-empty {
+    opacity: 1;
+  }
+  .app
+    :is(
+      .new-page-btn,
+      .today-btn,
+      .tree-item,
+      .fav-item,
+      .menu-item,
+      .note-start .btn-primary,
+      .image-replace
+    ) {
+    min-height: 44px;
+  }
+  .app :is(.tree-ctrl, .tree-action, .page-menu-btn, .tree-chevron) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .app .tree-chevron.is-hidden {
+    min-width: 12px;
+  }
+  .app .tree-item {
+    padding-block: 0;
+  }
+  .app .tree-controls {
+    flex-wrap: wrap;
+  }
+  .app .sidebar {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .app .menu {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+  .app .menu .menu-label {
+    overflow-wrap: anywhere;
+  }
+  .app input,
+  .app textarea,
+  .app select {
+    font-size: 16px;
+  }
+  .note-guide .touch-tip {
+    display: list-item;
+  }
+  .note-guide .keyboard-tip,
+  .note-search .search-footer,
+  .note-search .search-result-hint {
+    display: none;
+  }
+  .note-details summary,
+  .note-guide summary,
+  .alt-editor summary {
+    padding: 11px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::before,
+  .app *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
+
+@media (min-width: 901px) {
+  .app .sidebar:not(.is-open) {
+    display: none;
+  }
+}
+.app .editable[data-has-math]:not(:focus) {
+  position: absolute;
+  inset: 0 auto auto 0;
+  height: 1px;
+  min-height: 0;
+  width: 1px;
+  padding: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.app .editable:focus + .equation-line {
+  display: none;
+}
+.equation-line {
+  cursor: text;
+  overflow-wrap: anywhere;
+}
+.equation-error {
+  color: var(--danger);
+}
+.inline-equation {
+  max-width: 100%;
+  display: inline-block;
+  vertical-align: middle;
+  overflow-x: auto;
+}
+.alt-editor {
+  font-size: 13px;
+}
+.alt-editor input {
+  margin: 4px 0;
+  width: 100%;
+  padding: 9px;
+  background: var(--bg-input);
+  border: 0;
+  border-radius: var(--radius);
+}
+.pdf-frame {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.pdf-frame object {
+  width: 100%;
+  height: min(64dvh, 640px);
+}
+.pdf-frame a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-text);
+}
+dialog.note-dialog {
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  background: var(--bg);
+  width: min(520px, 94vw);
+  max-width: 100vw;
+  max-height: 92dvh;
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.note-dialog::backdrop {
+  background: rgb(15 15 15 / 0.28);
+}
+.note-dialog-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: 92dvh;
+  height: 100%;
+}
+.note-dialog-head,
+.note-dialog-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.note-dialog-body {
+  padding: 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: auto;
+  overflow-wrap: anywhere;
+}
+.note-dialog-actions {
+  justify-content: flex-end;
+  border-bottom: 0;
+  border-top: 1px solid var(--border);
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.note-dialog button,
+.note-dialog select {
+  min-height: 44px;
+  min-width: 44px;
+}
+.note-dialog-head button {
+  display: grid;
+  place-items: center;
+}
+.note-dialog-actions select {
+  flex: 1;
+  font-size: 16px;
+  padding: 0 8px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+.note-dialog button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.batch-all {
+  color: var(--accent-text);
+  font-size: 14px;
+}
+.batch-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  min-height: 44px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.batch-row input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-text);
+}
+.batch-row:has(:checked) {
+  background: var(--accent-soft);
+}
+.note-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 14px;
+  width: 100%;
+}
+.note-gallery button.note-gallery-card {
+  text-align: left;
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 0 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  overflow: hidden;
+  min-width: 0;
+  color: var(--text);
+  background: var(--bg);
+  gap: 8px;
+  white-space: normal;
+}
+.note-gallery-card > :not(.gallery-cover) {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding: 0 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.45;
+}
+.note-gallery-card small {
+  margin-top: auto;
+}
+.note-gallery-card > span:not(.gallery-cover),
+.note-gallery-card small {
+  color: var(--text-secondary);
+}
+.gallery-cover {
+  display: block;
+  width: 100%;
+  height: 132px;
+  object-fit: cover;
+  margin-bottom: 6px;
+}
+.gallery-cover.no-image {
+  display: grid;
+  place-items: center;
+  font-size: 36px;
+  background: var(--bg-sidebar);
+  color: var(--text-secondary);
+}
+dialog.side-preview {
+  margin: 0 0 0 auto;
+  width: min(490px, 96vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+.side-preview .note-dialog-inner {
+  max-height: 100dvh;
+}
+.side-preview .note-dialog-body {
+  padding: 20px 24px;
+}
+.gallery-excerpt {
+  white-space: pre-wrap;
+  margin: 6px 0;
+}
+.gallery-excerpt img {
+  display: block;
+  max-width: 100%;
+}
+@media (hover: hover) {
+  .note-gallery button.note-gallery-card:hover {
+    border-color: var(--accent-text);
+    box-shadow: var(--shadow-sm);
+  }
+  .batch-row:hover,
+  .note-dialog-head button:hover {
+    background: var(--bg-hover);
+  }
+}
+@media (max-width: 600px) {
+  dialog.side-preview {
+    margin: auto 0 0;
+    width: 100%;
+    height: 88dvh;
+    border-radius: 14px 14px 0 0;
+  }
+}
+
+.app .block-row:has(.pdf-frame) .image-hint {
+  display: none;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .app .image-hint {
+    display: none;
+  }
+}

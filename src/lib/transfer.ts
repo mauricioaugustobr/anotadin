@@ -121,7 +121,8 @@ export class ImportError extends Error {}
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
-const strArr = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const strArr = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 
 /** Imagens só como data URL de imagem (o que o próprio app gera). */
 function safeImageSrc(v: unknown): string {
@@ -131,6 +132,7 @@ function safeImageSrc(v: unknown): string {
 
 function safeLink(v: unknown): string | undefined {
   const s = str(v).trim();
+  if (/[\u0000-\u001f]/.test(s)) return undefined;
   if (!s) return undefined;
   if (/^(https?:|mailto:|tel:|#|\/)/i.test(s)) return s;
   // Sem protocolo (ex.: "exemplo.com") é aceito; qualquer outro esquema é descartado.
@@ -171,7 +173,10 @@ function cleanCover(v: unknown): PageCover | null {
   return null;
 }
 
-export function parsePageBundle(text: string): ImportedPages {
+export function parsePageBundle(
+  text: string,
+  maps?: { pages: Map<string, string>; blocks: Map<string, string> }
+): ImportedPages {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -201,10 +206,17 @@ export function parsePageBundle(text: string): ImportedPages {
     const raw = srcBlocks[srcId];
     if (!isObj(raw)) return null;
     const type = str(raw.type) as BlockType;
-    if (!(type in BLOCK_LABELS)) return null;
+    if (!Object.hasOwn(BLOCK_LABELS, type)) return null;
     const id = uid();
     blockIdMap.set(srcId, id);
     const b: Block = {
+      tutorialExample: typeof raw.tutorialExample === 'string' ? raw.tutorialExample : undefined,
+      toc: raw.toc === true,
+      syncId: typeof raw.syncId === 'string' ? raw.syncId : undefined,
+      reminder:
+        isObj(raw.reminder) && typeof raw.reminder.at === 'number' && typeof raw.reminder.token === 'string'
+          ? { at: raw.reminder.at, token: raw.reminder.token }
+          : undefined,
       id,
       type,
       content: cleanRich(raw.content),
@@ -223,6 +235,12 @@ export function parsePageBundle(text: string): ImportedPages {
     }
     if (isObj(raw.image)) {
       b.image = { src: safeImageSrc(raw.image.src), caption: str(raw.image.caption) };
+      if (typeof raw.image.alt === 'string') b.image.alt = raw.image.alt;
+      const pdf = str(raw.image.pdf);
+      if (/^data:application\/pdf;base64,JVBERi[A-Za-z0-9+/=]*$/.test(pdf)) {
+        b.image.pdf = pdf;
+        b.image.filename = str(raw.image.filename, 'Documento.pdf');
+      }
     }
     if (typeof raw.embedUrl === 'string' && /^https?:\/\//i.test(raw.embedUrl)) b.embedUrl = raw.embedUrl;
     blocks[id] = b;
@@ -245,7 +263,27 @@ export function parsePageBundle(text: string): ImportedPages {
       iconImage: safeImageSrc(raw.iconImage) || null,
       cover: cleanCover(raw.cover),
       tags: strArr(raw.tags),
-      favorite: false,
+      favorite: raw.favorite === true,
+      locked: raw.locked === true,
+      actions: Array.isArray(raw.actions)
+        ? raw.actions.filter(isObj).map((a) => ({ name: str(a.name), lines: str(a.lines) }))
+        : [],
+      record: isObj(raw.record)
+        ? {
+            collection: str(raw.record.collection),
+            stage: str(raw.record.stage),
+            priority: str(raw.record.priority),
+            due: str(raw.record.due),
+            fields: isObj(raw.record.fields)
+              ? Object.fromEntries(
+                  Object.entries(raw.record.fields)
+                    .filter(([k]) => !Object.hasOwn(Object.prototype, k))
+                    .map(([k, v]) => [k, str(v)])
+                )
+              : {},
+            related: strArr(raw.record.related),
+          }
+        : undefined,
       font: raw.font === 'serif' || raw.font === 'mono' ? raw.font : undefined,
       fullWidth: raw.fullWidth === true,
       parentId,
@@ -265,5 +303,25 @@ export function parsePageBundle(text: string): ImportedPages {
   };
 
   const rootPageId = importPage(rootSrcId, null)!;
+  if (maps) {
+    pageIdMap.forEach((v, k) => maps.pages.set(k, v));
+    blockIdMap.forEach((v, k) => maps.blocks.set(k, v));
+  } else remapLinks(blocks, pageIdMap, blockIdMap);
   return { rootPageId, pages, blocks };
+}
+export function remapLinks(blocks: Record<string, Block>, pm: Map<string, string>, bm: Map<string, string>) {
+  const groups = new Map<string, string>();
+  for (const b of Object.values(blocks)) {
+    if (b.syncId) {
+      const key = b.syncId;
+      if (!groups.has(key)) groups.set(key, uid());
+      b.syncId = groups.get(key);
+    }
+    for (const s of b.content)
+      if (s.link)
+        s.link = s.link.replace(
+          /^#\/page\/([\w-]+)(?:\/block\/([\w-]+))?$/,
+          (_, p, id) => '#/page/' + (pm.get(p) ?? p) + (id ? '/block/' + (bm.get(id) ?? id) : '')
+        );
+  }
 }

@@ -109,7 +109,7 @@ export function SlashMenu({ x, y, query, active, onActiveChange, onSelect, onClo
       ) : (
         cmds.map((c, i) => (
           <button
-            key={c.type}
+            key={c.label}
             className={`slash-item${i === safeActive ? ' is-active' : ''}`}
             onMouseEnter={() => onActiveChange(i)}
             onClick={() => onSelect(c)}

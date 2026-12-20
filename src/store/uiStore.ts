@@ -21,7 +21,7 @@ interface UiState {
   /** Largura da barra lateral no desktop (px), ajustável arrastando a borda. */
   sidebarWidth: number;
   searchOpen: boolean;
-  saveState: 'idle' | 'saving' | 'saved';
+  saveState: 'idle' | 'saving' | 'saved' | 'failed';
 
   /** Página virtual "Hoje" em exibição. */
   showToday: boolean;
@@ -37,7 +37,7 @@ interface UiState {
   setSidebarOpen: (open: boolean) => void;
   setSidebarWidth: (width: number) => void;
   setSearchOpen: (open: boolean) => void;
-  setSaveState: (state: 'idle' | 'saving' | 'saved') => void;
+  setSaveState: (state: 'idle' | 'saving' | 'saved' | 'failed') => void;
   setShowToday: (show: boolean) => void;
   setSidebarSort: (sort: SidebarSort) => void;
   setTagFilter: (tag: string | null) => void;
